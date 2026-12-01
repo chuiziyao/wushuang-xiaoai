@@ -150,18 +150,17 @@ class MusicEngine:
         action = intent.action
 
         if action == "pause":
-            await speaker.pause()
+            # 实测多数固件对 URL 播放忽略 pause 指令（status 不变），stop 才静音；
+            # 故"暂停"=停止出声，"继续"=重播当前曲（见 resume）。
+            await speaker.stop()
             st.playing = False
             st.paused = True
             st.paused_at = time.monotonic()
             return
         if action == "resume":
-            await speaker.resume()
-            st.playing = True
-            if st.paused and st.paused_at:
-                st.started_at += time.monotonic() - st.paused_at
             st.paused = False
             st.paused_at = 0.0
+            await self._play_current(speaker, st, cfg)
             return
         if action == "stop":
             await speaker.stop()

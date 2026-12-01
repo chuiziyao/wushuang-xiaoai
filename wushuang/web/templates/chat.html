@@ -9,11 +9,15 @@
         {% for d in devices %}<option value="{{ d.did }}">{{ d.name }}</option>{% endfor %}
       </select>
     </label>
+    <label>朗读音色（本机/网页）
+      <select id="tts-voice"></select>
+    </label>
     <button onclick="loadLogs()">刷新</button>
     <button class="danger" onclick="clearLogs()">清空日志</button>
   </div>
+  <p class="muted small">🔊 为浏览器朗读（可选音色，手机 APK 同样可用）。音箱播报音色由小爱固件/云端决定，接口不支持更换。</p>
   <table style="margin-top:12px">
-    <thead><tr><th>时间</th><th>设备</th><th>问题</th><th>回答</th><th>服务商</th><th>耗时</th><th>状态</th></tr></thead>
+    <thead><tr><th>时间</th><th>设备</th><th>问题</th><th>回答</th><th>服务商</th><th>耗时</th><th>状态</th><th>朗读</th></tr></thead>
     <tbody id="log-rows">
       {% for c in chats %}
       <tr>
@@ -24,9 +28,10 @@
         <td class="small">{{ c.provider }}</td>
         <td class="small">{{ c.latency_ms }}ms</td>
         <td>{{ '✅' if c.status=='ok' else '⚠️ ' + c.status }}</td>
+        <td><button class="small" onclick="speakIdx({{ loop.index0 }})">🔊</button></td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="muted">暂无对话</td></tr>
+      <tr><td colspan="8" class="muted">暂无对话</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -36,21 +41,51 @@
 {% block scripts %}
 <script>
 const DEVICE_NAMES = { {% for d in devices %}{{ d.did|tojson }}: {{ d.name|tojson }},{% endfor %} };
+let LOGS = {{ chats|tojson }};
+/* 浏览器朗读（网页/APP 出声），音色可选；音箱音色不可换 */
+function fillVoices() {
+  const sel = document.getElementById('tts-voice');
+  if (!('speechSynthesis' in window)) { sel.innerHTML = '<option>不支持</option>'; return; }
+  const vs = speechSynthesis.getVoices().filter(v => /zh|Chinese/i.test(v.lang + v.name));
+  const list = vs.length ? vs : speechSynthesis.getVoices();
+  const saved = localStorage.getItem('tts_voice') || '';
+  sel.innerHTML = list.map(v => '<option value="' + esc(v.name) + '"' + (v.name === saved ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('')
+    || '<option value="">默认</option>';
+}
+if ('speechSynthesis' in window) {
+  fillVoices();
+  speechSynthesis.onvoiceschanged = fillVoices;
+}
+function speakIdx(i) {
+  const c = LOGS[i];
+  if (!c || !c.answer) { toast('无回答内容', false); return; }
+  if (!('speechSynthesis' in window)) { toast('浏览器不支持朗读', false); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(c.answer);
+  u.lang = 'zh-CN';
+  const name = document.getElementById('tts-voice').value;
+  const v = speechSynthesis.getVoices().find(x => x.name === name);
+  if (v) u.voice = v;
+  localStorage.setItem('tts_voice', name);
+  speechSynthesis.speak(u);
+}
 async function loadLogs() {
   const did = document.getElementById('filter-did').value;
   const r = await api('/api/chat/logs?limit=100' + (did ? '&did=' + encodeURIComponent(did) : ''));
+  LOGS = r.logs;
   const tb = document.getElementById('log-rows');
-  if (!r.logs.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">暂无对话</td></tr>'; return; }
-  tb.innerHTML = r.logs.map(c =>
+  if (!r.logs.length) { tb.innerHTML = '<tr><td colspan="8" class="muted">暂无对话</td></tr>'; return; }
+  tb.innerHTML = r.logs.map((c, i) =>
     '<tr><td class="small">' + esc(fmtTs(c.ts)) +
     '</td><td class="small">' + esc(DEVICE_NAMES[c.did] || c.did) +
     '</td><td>' + esc(c.query) + '</td><td>' + esc(c.answer) +
     '</td><td class="small">' + esc(c.provider) +
     '</td><td class="small">' + c.latency_ms + 'ms</td><td>' +
-    (c.status === 'ok' ? '✅' : '⚠️ ' + esc(c.status)) + '</td></tr>').join('');
+    (c.status === 'ok' ? '✅' : '⚠️ ' + esc(c.status)) +
+    '</td><td><button class="small" onclick="speakIdx(' + i + ')">🔊</button></td></tr>').join('');
 }
 async function clearLogs() {
-  if (!confirm('确认清空对话日志？')) return;
+  if (!await confirmModal('清空日志', '确认清空对话日志？', '清空', true)) return;
   const did = document.getElementById('filter-did').value;
   await run(() => api('/api/chat/clear', 'POST', { did: did || null }), '已清空');
   loadLogs();

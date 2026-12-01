@@ -4,28 +4,31 @@
 <style>
   .m-top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
   .out-toggle { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
-  .out-toggle button { border:none; border-radius:0; padding:8px 14px; background:#fff; }
+  .out-toggle button { border:none; border-radius:0; padding:8px 16px; background:#fff; height:38px; }
   .out-toggle button.on { background:var(--primary); color:#fff; }
-  .m-top select { width:auto; min-width:150px; margin:0; }
+  .m-top select { width:auto; min-width:150px; margin:0; height:38px; }
   .np-card { background:linear-gradient(135deg,#1c2431,#233047); color:#fff; border-radius:14px; padding:16px; margin-top:12px; }
   .np-title { font-size:1.2em; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .np-sub { color:#9fb0c8; margin-top:2px; font-size:.88em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .np-prog { display:flex; gap:8px; align-items:center; margin-top:10px; color:#9fb0c8; font-size:12px; }
   .np-prog input[type=range] { flex:1; margin:0; }
-  .ctl-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
-  .ctl-grid button { font-size:1.25em; padding:10px 0; border-radius:10px; background:#2c3a50; border-color:#2c3a50; color:#fff; }
+  .ctl-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .ctl-grid button { font-size:1.25em; height:46px; padding:0; border-radius:10px; background:#2c3a50; border-color:#2c3a50; color:#fff; }
   .ctl-grid button:hover { background:#3a4a63; color:#fff; }
   .mode-row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
-  .mode-row button { background:#2c3a50; border-color:#2c3a50; color:#cfd8e6; border-radius:999px; padding:5px 12px; font-size:12px; }
+  .mode-row button { background:#2c3a50; border-color:#2c3a50; color:#cfd8e6; border-radius:999px; padding:0 14px; height:30px; font-size:12px; }
   .mode-row button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
   .vol-row { display:flex; gap:10px; align-items:center; margin-top:10px; color:#9fb0c8; }
   .vol-row input[type=range] { flex:1; margin:0; }
+  .vol-row button { width:38px; height:34px; padding:0; background:#2c3a50; border-color:#2c3a50; color:#fff; }
   .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 10px; }
-  .tabs button { border-radius:999px; padding:6px 14px; }
+  .tabs button { border-radius:999px; padding:0 16px; height:34px; }
   .tabs button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
   .searchbar { display:flex; gap:8px; margin-bottom:10px; }
-  .searchbar input { flex:1; margin:0; }
+  .searchbar input { flex:1; margin:0; height:38px; }
+  .searchbar button { height:38px; }
   .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; padding:8px 10px; background:#f8fafc; border:1px solid var(--line); border-radius:10px; }
+  .toolbar button { height:34px; }
   .toolbar .sel-info { font-size:13px; color:var(--muted); }
   .toolbar .sel-info b { color:var(--primary); }
   .toolbar .spacer { flex:1; }
@@ -40,31 +43,33 @@
   .rl-play { flex:0 0 auto; width:40px; height:32px; border-radius:8px; padding:0; }
   .grp-icon { font-size:18px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#eef2f8; border-radius:10px; flex:0 0 auto; }
   .ctx-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; padding:8px 10px; background:#f5f8ff; border:1px solid #dbe6fb; border-radius:10px; }
+  .ctx-bar button { height:32px; }
   .ctx-bar .t { font-weight:700; }
   .ctx-bar .acts { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
   .pager { display:flex; gap:8px; align-items:center; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  .pager button { height:34px; }
   .empty { text-align:center; color:var(--muted); padding:24px 0; }
   details.adv { margin-top:12px; }
   details.adv summary { cursor:pointer; color:var(--muted); font-size:13px; }
   .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-  .chips button { border-radius:999px; padding:5px 12px; font-size:12px; }
+  .chips button { border-radius:999px; padding:0 14px; height:32px; font-size:12px; }
   .feat-off { background:#fff4e0; border:1px solid #f0c36d; color:#8a5a00; border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:13px; }
 </style>
 
 {% if not features.music %}
-<div class="feat-off">🎵 音乐播放功能已在「设置」中关闭。音箱将把点歌指令交还小爱原生处理；本页仍可浏览/本机试听。到设置开启后恢复推送音箱。</div>
+<div class="feat-off">🎵 音乐播放功能已在「设置」中关闭。音箱将把点歌指令交还小爱原生处理；本页仍可浏览/本机试听。</div>
 {% endif %}
 
 <section class="panel">
   <div class="m-top">
-    <div class="out-toggle" id="out-toggle">
+    <div class="out-toggle">
       <button id="out-speaker" onclick="setOutput('speaker')">🔊 音箱</button>
       <button id="out-web" onclick="setOutput('web')">🌐 本机/网页</button>
     </div>
     <select id="dev" title="选择音箱"></select>
     <span class="muted small" id="lib-count"></span>
     <span style="flex:1"></span>
-    <button onclick="scanLibrary()">扫描曲库</button>
+    <button onclick="scanLibrary()" style="height:38px">扫描曲库</button>
   </div>
 
   <div class="np-card">
@@ -79,7 +84,6 @@
       <button onclick="ctl('prev')" title="上一首">⏮</button>
       <button onclick="ctl('toggle')" id="btn-toggle" title="播放/暂停">▶</button>
       <button onclick="ctl('next')" title="下一首">⏭</button>
-      <button onclick="ctl('stop')" title="停止">⏹</button>
     </div>
     <div class="mode-row">
       <button id="m-order" onclick="setMode('order')">列表循环</button>
@@ -98,12 +102,12 @@
     <summary>音箱高级（状态切换 / 原生指令）</summary>
     <div class="m-top" style="margin-top:8px">
       <span class="muted small">音箱状态：</span>
-      <button id="mode-wushuang" onclick="setSpMode('wushuang')">无双小爱</button>
-      <button id="mode-native" onclick="setSpMode('native')">小爱原始</button>
+      <button id="mode-wushuang" onclick="setSpMode('wushuang')" style="height:34px">无双小爱</button>
+      <button id="mode-native" onclick="setSpMode('native')" style="height:34px">小爱原始</button>
     </div>
     <div class="chips" id="native-presets"></div>
     <div class="searchbar" style="margin-top:8px">
-      <input id="native-text" placeholder="原生指令，如：播放今天的新闻" onkeydown="if(event.key==='Enter')sendNative()">
+      <input id="native-text" placeholder="原生指令，如：现在几点" onkeydown="if(event.key==='Enter')sendNative()">
       <button class="primary" onclick="sendNative()">发送</button>
     </div>
   </details>
@@ -156,7 +160,8 @@ const FEATURES = {{ features|tojson }};
 const PAGE_SIZE = 50;
 const GROUP_ICON = { folder:'📁', album:'💿', artist:'🎤' };
 const GROUP_LABEL = { folder:'文件夹', album:'专辑', artist:'歌手' };
-const NATIVE_PRESETS = ['播放今天的新闻','今天天气怎么样','讲个笑话','播放睡前故事'];
+const NATIVE_PRESETS = ['现在几点','今天天气怎么样','播放今天的新闻','讲个笑话','播放睡前故事',
+  '明天天气怎么样','设一个明天早上8点的闹钟','今天限号吗','播放轻音乐','现在新闻播报'];
 
 let output = localStorage.getItem('music_output') || 'speaker';
 let curDid = localStorage.getItem('player_did') || (DEVICES[0]||{}).did || '';
@@ -164,58 +169,10 @@ let tab = 'pl', page = 1, lastTotal = 0, searching = false, searchQ = '';
 let folder='', album='', artist='', plFilter=null;
 let curTracks = [];
 const sel = new Set();
+/* 网页/APP 出声由外壳(shell)持久持有，切换页面不中断 */
+const WS = window.parent;
 
-/* ---------- 网页/APP 出声（浏览器 audio + MediaSession） ---------- */
-const audio = new Audio();
-audio.preload = 'auto';
-let wQueue = [], wIdx = 0, wMode = 'order', wPlaying = false, wErr = 0;
-audio.addEventListener('ended', () => { wErr = 0; wNext(1, true); });
-audio.addEventListener('error', () => {
-  wErr++;
-  if (wErr <= 3 && wQueue.length) { toast('该曲加载失败，自动下一首', false); wNext(1, true); }
-  else { wPlaying = false; renderNP(); }
-});
-audio.addEventListener('timeupdate', () => {
-  if (output !== 'web') return;
-  const d = audio.duration || 0, c = audio.currentTime || 0;
-  document.getElementById('np-cur').textContent = fmtDur(c) || '0:00';
-  document.getElementById('np-dur').textContent = fmtDur(d) || '0:00';
-  if (d) document.getElementById('np-seek').value = (c / d * 100).toFixed(1);
-});
-audio.addEventListener('play', () => { wPlaying = true; renderNP(); });
-audio.addEventListener('pause', () => { wPlaying = false; renderNP(); });
-document.getElementById('np-seek').addEventListener('input', function () {
-  if (output === 'web' && audio.duration) audio.currentTime = this.value / 100 * audio.duration;
-});
-function trackUrl(t) {
-  return /^https?:\/\//.test(t.path || '') ? t.path : ('/media/' + t.id);
-}
-function wLoad(i) {
-  wIdx = (i + wQueue.length) % wQueue.length;
-  const t = wQueue[wIdx];
-  wErr = 0;
-  audio.src = trackUrl(t);
-  audio.play().catch(() => {});
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: t.title || '', artist: t.artist || '', album: t.album || '' });
-    navigator.mediaSession.setActionHandler('play', () => audio.play());
-    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-    navigator.mediaSession.setActionHandler('previoustrack', () => wNext(-1));
-    navigator.mediaSession.setActionHandler('nexttrack', () => wNext(1));
-  }
-  renderNP();
-}
-function wNext(dir, auto) {
-  if (!wQueue.length) return;
-  if (wMode === 'loop_one' && auto) { audio.currentTime = 0; audio.play(); return; }
-  if (wMode === 'shuffle') wLoad(Math.floor(Math.random() * wQueue.length));
-  else wLoad(wIdx + dir);
-}
-function playWeb(tracks, start) {
-  if (!tracks.length) { toast('没有可播放的曲目', false); return; }
-  wQueue = tracks; wLoad(start || 0);
-}
+function wsState(){ try { return WS.wsState ? WS.wsState() : {active:false}; } catch(e){ return {active:false}; } }
 
 /* ---------- 输出切换 / 设备 ---------- */
 function setOutput(o) {
@@ -224,8 +181,8 @@ function setOutput(o) {
   document.getElementById('out-web').className = o === 'web' ? 'on' : '';
   document.getElementById('dev').style.display = o === 'speaker' ? '' : 'none';
   document.getElementById('np-prog').style.display = o === 'web' ? '' : 'none';
-  if (o === 'speaker') { audio.pause(); loadState(); }
-  renderNP();
+  if (o === 'speaker') { try { WS.wsAudio && WS.wsAudio.pause(); } catch(e){} loadState(); }
+  else renderNP();
 }
 function initDev() {
   const s = document.getElementById('dev');
@@ -241,28 +198,21 @@ function needDevice() {
   return true;
 }
 
-/* ---------- 播放控制（统一入口） ---------- */
+/* ---------- 播放控制 ---------- */
 function ctl(action) {
-  if (output === 'web') {
-    if (action === 'toggle') { if (wPlaying) audio.pause(); else if (wQueue.length) audio.play(); else toast('先点一首歌', false); }
-    else if (action === 'next') wNext(1);
-    else if (action === 'prev') wNext(-1);
-    else if (action === 'stop') { audio.pause(); audio.currentTime = 0; wPlaying = false; renderNP(); }
-    return;
-  }
+  if (output === 'web') { WS.wsCtl && WS.wsCtl(action); setTimeout(renderNP, 150); return; }
   if (!needDevice()) return;
-  const map = { toggle: null, next: 'next', prev: 'prev', stop: 'stop' };
   if (action === 'toggle') {
     const paused = document.getElementById('btn-toggle').textContent === '▶';
     run(() => api('/api/player/control', 'POST', { did: curDid, action: paused ? 'resume' : 'pause' })).then(loadState);
     return;
   }
-  run(() => api('/api/player/control', 'POST', { did: curDid, action: map[action] })).then(loadState);
+  run(() => api('/api/player/control', 'POST', { did: curDid, action })).then(loadState);
 }
 function setMode(m) {
-  if (output === 'web') { wMode = m; renderNP(); return; }
+  if (output === 'web') { WS.wsSetMode && WS.wsSetMode(m); renderNP(); return; }
   if (!needDevice()) return;
-  const act = { order: 'loop_all', loop_one: 'loop_one', shuffle: 'shuffle' }[m];
+  const act = { order:'loop_all', loop_one:'loop_one', shuffle:'shuffle' }[m];
   run(() => api('/api/player/control', 'POST', { did: curDid, action: act })).then(loadState);
 }
 function volBy(d) {
@@ -272,26 +222,28 @@ function volBy(d) {
 }
 function setVol(v) {
   document.getElementById('vol-num').textContent = v;
-  if (output === 'web') { audio.volume = v / 100; return; }
+  if (output === 'web') { WS.wsSetVol && WS.wsSetVol(v); return; }
   if (!curDid) return;
   api('/api/player/control', 'POST', { did: curDid, action: 'volume_set', value: parseInt(v) }).catch(() => {});
 }
 document.getElementById('vol').addEventListener('input', function () { setVol(this.value); });
+document.getElementById('np-seek').addEventListener('input', function () {
+  if (output === 'web') WS.wsSeek && WS.wsSeek(parseFloat(this.value));
+});
 
 function playTrack(t, list) {
   if (output === 'web') {
     const arr = list && list.length ? list : [t];
-    playWeb(arr, Math.max(0, arr.findIndex(x => x.id === t.id)));
-    return;
+    WS.wsPlayQueue && WS.wsPlayQueue(arr, Math.max(0, arr.findIndex(x => x.id === t.id)));
+    setTimeout(renderNP, 200); return;
   }
   if (!needDevice()) return;
   run(() => api('/api/player/play', 'POST', { did: curDid, track_id: t.id }), '已推送音箱').then(loadState);
 }
 async function playPlaylist(pid) {
-  const pl = PLAYLISTS.find(p => p.id === pid) || {};
   if (output === 'web') {
     const r = await api('/api/player/tracks?playlist_id=' + pid + '&page_size=200');
-    playWeb(r.tracks, 0); return;
+    WS.wsPlayQueue && WS.wsPlayQueue(r.tracks, 0); setTimeout(renderNP, 200); return;
   }
   if (!needDevice()) return;
   await run(() => api('/api/player/play', 'POST', { did: curDid, playlist_id: pid }), '歌单推送音箱');
@@ -299,49 +251,51 @@ async function playPlaylist(pid) {
 }
 async function playGroup(kind, name, m) {
   if (output === 'web') {
-    const q = '/api/library/browse?mode=' + kind + '&page=1&page_size=200&' + kind + '=' + encodeURIComponent(name);
-    const r = await api(q); playWeb(r.tracks, 0); return;
+    const r = await api('/api/library/browse?mode=' + kind + '&page=1&page_size=200&' + kind + '=' + encodeURIComponent(name));
+    WS.wsPlayQueue && WS.wsPlayQueue(r.tracks, 0); setTimeout(renderNP, 200); return;
   }
   if (!needDevice()) return;
   const r = await run(() => api('/api/library/play_group', 'POST', { did: curDid, kind, name, mode: m || 'order' }));
   toast('播放「' + name + '」共 ' + r.count + ' 首'); loadState();
 }
 async function playAllLocal(m) {
-  if (output === 'web') { playWeb(curTracks.length ? curTracks : [], 0); return; }
+  if (output === 'web') { WS.wsPlayQueue && WS.wsPlayQueue(curTracks, 0); setTimeout(renderNP, 200); return; }
   if (!needDevice()) return;
   const r = await run(() => api('/api/library/play_all', 'POST', { did: curDid, mode: m }));
   toast('共 ' + r.count + ' 首'); loadState();
 }
 
-/* ---------- 音箱状态轮询 ---------- */
+/* ---------- 状态 ---------- */
 async function loadState() {
-  if (output !== 'web' && curDid) {
-    try {
-      const s = await api('/api/player/state?did=' + encodeURIComponent(curDid));
-      const np = s.now_playing;
-      document.getElementById('np-title').textContent = np ? np.title : '未在播放';
-      document.getElementById('np-sub').textContent = np
-        ? (np.artist || '未知歌手') + ' · ' + np.playlist + '（' + np.index + '/' + np.total + '）' + (np.paused ? ' · 已暂停' : '')
-        : '点下面的歌开始播放';
-      document.getElementById('btn-toggle').textContent = (np && !np.paused) ? '⏸' : '▶';
-      const lm = np ? np.mode : 'order';
-      setModeButtons(lm);
-      if (s.volume != null) { document.getElementById('vol').value = s.volume; document.getElementById('vol-num').textContent = s.volume; }
-      const md = s.mode || 'wushuang';
-      document.getElementById('mode-wushuang').className = md === 'wushuang' ? 'primary' : '';
-      document.getElementById('mode-native').className = md === 'native' ? 'primary' : '';
-    } catch (e) { /* 静默 */ }
-  } else if (output === 'web') renderNP();
+  if (output === 'web') { renderNP(); return; }
+  if (!curDid) return;
+  try {
+    const s = await api('/api/player/state?did=' + encodeURIComponent(curDid));
+    const np = s.now_playing;
+    document.getElementById('np-title').textContent = np ? np.title : '未在播放';
+    document.getElementById('np-sub').textContent = np
+      ? (np.artist || '未知歌手') + ' · ' + np.playlist + '（' + np.index + '/' + np.total + '）' + (np.paused ? ' · 已暂停' : '')
+      : '点下面的歌开始播放';
+    document.getElementById('btn-toggle').textContent = (np && !np.paused) ? '⏸' : '▶';
+    setModeButtons(np ? np.mode : 'order');
+    if (s.volume != null) { document.getElementById('vol').value = s.volume; document.getElementById('vol-num').textContent = s.volume; }
+    const md = s.mode || 'wushuang';
+    document.getElementById('mode-wushuang').className = md === 'wushuang' ? 'primary' : '';
+    document.getElementById('mode-native').className = md === 'native' ? 'primary' : '';
+  } catch (e) {}
 }
 function renderNP() {
-  if (output !== 'web') return;
-  const t = wQueue[wIdx];
-  document.getElementById('np-title').textContent = t ? (t.title || '未知') : '未在播放';
-  document.getElementById('np-sub').textContent = t
-    ? (t.artist || '未知歌手') + (t.album ? ' · ' + t.album : '') + '（' + (wIdx + 1) + '/' + wQueue.length + '）'
+  const s = wsState();
+  document.getElementById('np-title').textContent = s.active ? (s.title || '未知') : '未在播放';
+  document.getElementById('np-sub').textContent = s.active
+    ? (s.artist || '未知歌手') + (s.album ? ' · ' + s.album : '') + '（' + s.idx + '/' + s.total + '）'
     : '点下面的歌开始本机播放';
-  document.getElementById('btn-toggle').textContent = wPlaying ? '⏸' : '▶';
-  setModeButtons(wMode);
+  document.getElementById('btn-toggle').textContent = s.playing ? '⏸' : '▶';
+  setModeButtons(s.mode || 'order');
+  const d = s.dur || 0, c = s.cur || 0;
+  document.getElementById('np-cur').textContent = fmtDur(c) || '0:00';
+  document.getElementById('np-dur').textContent = fmtDur(d) || '0:00';
+  if (d) document.getElementById('np-seek').value = (c / d * 100).toFixed(1);
 }
 function setModeButtons(m) {
   document.getElementById('m-order').className = m === 'order' ? 'on' : '';
@@ -365,7 +319,7 @@ function renderPresets() {
 }
 function nativePreset(p) { document.getElementById('native-text').value = p; sendNative(); }
 
-/* ---------- 浏览 / 歌单 / 在线 ---------- */
+/* ---------- 浏览 ---------- */
 function setTab(t) {
   tab = t; page = 1; folder = album = artist = ''; plFilter = null;
   searching = false; searchQ = ''; document.getElementById('q').value = '';
@@ -401,20 +355,15 @@ function renderCtx() {
   } else bar.style.display = 'none';
 }
 function baseName(p) { return String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p; }
-function backCtx() {
-  if (plFilter) plFilter = null; else { folder = album = artist = ''; }
-  page = 1; loadView();
-}
+function backCtx() { if (plFilter) plFilter = null; else { folder = album = artist = ''; } page = 1; loadView(); }
 async function loadBrowse() {
   let r;
-  if (searching) { r = await api('/api/library/search?q=' + encodeURIComponent(searchQ)); }
-  else if (plFilter) { r = await api('/api/library/browse?mode=playlist&playlist_id=' + plFilter + '&page=' + page + '&page_size=' + PAGE_SIZE); }
-  else {
-    r = await api('/api/library/browse?mode=' + tab + '&page=' + page + '&page_size=' + PAGE_SIZE
+  if (searching) r = await api('/api/library/search?q=' + encodeURIComponent(searchQ));
+  else if (plFilter) r = await api('/api/library/browse?mode=playlist&playlist_id=' + plFilter + '&page=' + page + '&page_size=' + PAGE_SIZE);
+  else r = await api('/api/library/browse?mode=' + tab + '&page=' + page + '&page_size=' + PAGE_SIZE
       + (folder ? '&folder=' + encodeURIComponent(folder) : '')
       + (album ? '&album=' + encodeURIComponent(album) : '')
       + (artist ? '&artist=' + encodeURIComponent(artist) : ''));
-  }
   const list = document.getElementById('list');
   const showTracks = !r.groups;
   document.getElementById('toolbar').style.display = showTracks ? '' : 'none';
@@ -476,11 +425,10 @@ function renderPlaylists() {
   document.getElementById('pager').style.display = 'none';
   document.getElementById('lib-count').textContent = PLAYLISTS.length + ' 个歌单';
   list.innerHTML = '';
-  const head = document.createElement('div'); head.className = 'toolbar';
+  const head = document.createElement('div'); head.className = 'toolbar'; head.style.display = '';
   head.innerHTML = '<button class="primary" onclick="openAddModal(true)">＋ 新建歌单</button>' +
     '<button onclick="playAllLocal(\'order\')">▶ 播放全部本地</button>' +
     '<button onclick="playAllLocal(\'shuffle\')">🔀 随机全部本地</button>';
-  head.style.display = '';
   list.appendChild(head);
   PLAYLISTS.forEach(p => {
     const row = document.createElement('div'); row.className = 'rowline'; row.style.cursor = 'pointer';
@@ -491,7 +439,7 @@ function renderPlaylists() {
     meta.append(ti, su);
     const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
     bp.onclick = e => { e.stopPropagation(); playPlaylist(p.id); };
-    const mg = document.createElement('button'); mg.className = 'small'; mg.textContent = '管理';
+    const mg = document.createElement('button'); mg.className = 'small'; mg.textContent = '管理'; mg.style.height = '32px';
     mg.onclick = e => { e.stopPropagation(); managePlaylist(p); };
     row.append(ic, meta, bp, mg);
     row.onclick = () => { plFilter = p.id; page = 1; loadView(); };
@@ -507,9 +455,9 @@ async function renderOnline() {
   document.getElementById('lib-count').textContent = r.tracks.length + ' 条音源';
   list.innerHTML = '';
   const form = document.createElement('div'); form.className = 'toolbar'; form.style.display = '';
-  form.innerHTML = '<input id="ol-title" placeholder="名称" style="width:120px;margin:0">' +
-    '<input id="ol-url" placeholder="https://…/stream.mp3" style="flex:1;margin:0">' +
-    '<input id="ol-dur" type="number" min="0" value="0" style="width:80px;margin:0" title="秒，0=直播">' +
+  form.innerHTML = '<input id="ol-title" placeholder="名称" style="width:120px;margin:0;height:34px">' +
+    '<input id="ol-url" placeholder="https://…/stream.mp3" style="flex:1;margin:0;height:34px">' +
+    '<input id="ol-dur" type="number" min="0" value="0" style="width:80px;margin:0;height:34px" title="秒，0=直播">' +
     '<button class="primary" onclick="addOnline()">添加</button>';
   list.appendChild(form);
   r.tracks.forEach(t => {
@@ -520,7 +468,7 @@ async function renderOnline() {
     meta.append(ti, su);
     const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
     bp.onclick = () => playTrack(t, r.tracks);
-    const del = document.createElement('button'); del.className = 'small danger'; del.textContent = '删除';
+    const del = document.createElement('button'); del.className = 'small danger'; del.textContent = '删除'; del.style.height = '32px';
     del.onclick = async () => { if (!await confirmModal('删除音源', '删除该在线音源？', '删除', true)) return; await run(() => api('/api/online/' + t.id, 'DELETE'), '已删除'); renderOnline(); };
     row.append(meta, bp, del);
     list.appendChild(row);
@@ -546,10 +494,7 @@ function maxPage() { return Math.max(1, Math.ceil(lastTotal / PAGE_SIZE)); }
 function pageBy(d) { if (!lastTotal || searching) return; page = Math.min(maxPage(), Math.max(1, page + d)); loadBrowse(); }
 function goFirst() { if (lastTotal && !searching) { page = 1; loadBrowse(); } }
 function goLast() { if (lastTotal && !searching) { page = maxPage(); loadBrowse(); } }
-
-async function refreshPlaylists() {
-  try { const r = await api('/api/player/playlists'); PLAYLISTS = r.playlists; } catch (e) {}
-}
+async function refreshPlaylists() { try { const r = await api('/api/player/playlists'); PLAYLISTS = r.playlists; } catch (e) {} }
 async function makeGroupPlaylist(kind, name) {
   const r = await run(() => api('/api/library/make_playlist', 'POST', { kind, name }));
   await refreshPlaylists();
@@ -632,8 +577,7 @@ async function scanLibrary() {
   loadView();
 }
 
-/* ---------- 启动 ---------- */
 initDev(); renderPresets(); setOutput(output); setTab('pl');
-setInterval(loadState, 4000);
+setInterval(loadState, 2000);
 </script>
 {% endblock %}

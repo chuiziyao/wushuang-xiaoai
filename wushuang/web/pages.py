@@ -45,8 +45,24 @@ def _render(request: Request, name: str, active: str, status_code: int = 200, **
         "desktop": bool(getattr(settings, "desktop", False)),
         **extra,
     }
-    # Starlette 1.x 签名：TemplateResponse(request, name, context)
-    return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    # 外壳架构：顶层(document)返回 shell(持久导航+后台播放器+iframe)；
+    # iframe 内(Sec-Fetch-Dest: iframe)返回纯内容页。切换页面不中断网页播放。
+    in_frame = request.headers.get("sec-fetch-dest", "").lower() == "iframe"
+    if in_frame:
+        return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+    inner = request.url.path
+    if request.url.query:
+        inner += "?" + request.url.query
+    shell_ctx = {
+        "request": request,
+        "app_name": APP_NAME,
+        "version": __version__,
+        "active": active,
+        "desktop": bool(getattr(settings, "desktop", False)),
+        "inner_src": inner,
+    }
+    return templates.TemplateResponse(request, "shell.html", shell_ctx,
+                                      status_code=status_code)
 
 
 def build_pages_router() -> APIRouter:

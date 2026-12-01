@@ -141,7 +141,10 @@ def test_make_playlist_empty_group(seeded):
 
 
 def test_library_page_renders(seeded):
-    r = seeded.get("/music")
+    # 顶层返回外壳(持久导航+iframe)；iframe 内返回纯内容页
+    shell = seeded.get("/music")
+    assert shell.status_code == 200 and "wsframe" in shell.text
+    r = seeded.get("/music", headers={"Sec-Fetch-Dest": "iframe"})
     assert r.status_code == 200
     assert "加入歌单" in r.text and "生成歌单" in r.text
     # 旧路由重定向到合并后的音乐页（兼容旧 APK/书签）

@@ -2,7 +2,7 @@
 {% block content %}
 <section class="panel">
   <h3>功能开关 <span class="muted small">可只开对话或只开音乐；关闭的分支交还小爱原生</span></h3>
-  <div class="row">
+  <div class="btn-equal">
     <button id="feat-llm" class="{{ 'primary' if runtime.feature_llm=='true' }}" onclick="toggleFeature('feature_llm')">🧠 大模型对话：{{ '开' if runtime.feature_llm=='true' else '关' }}</button>
     <button id="feat-music" class="{{ 'primary' if runtime.feature_music=='true' }}" onclick="toggleFeature('feature_music')">🎵 音乐播放：{{ '开' if runtime.feature_music=='true' else '关' }}</button>
   </div>

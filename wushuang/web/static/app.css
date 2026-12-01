@@ -79,10 +79,13 @@ input:focus, select:focus, textarea:focus {
 textarea { min-height: 70px; resize: vertical; }
 input[type=checkbox], input[type=range] { width: auto; }
 
-/* ---------- 按钮 ---------- */
+/* ---------- 按钮（统一高度/圆角/对齐，视觉一致） ---------- */
 button {
-  padding: 7px 14px; border: 1px solid var(--line); border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 16px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 8px;
   background: #fff; cursor: pointer; font: inherit; font-weight: 500; color: var(--text);
+  white-space: nowrap; vertical-align: middle;
   transition: border-color .15s, color .15s, background .15s, box-shadow .15s, transform .05s;
 }
 button:hover { border-color: var(--primary); color: var(--primary); background: #f5f8ff; }
@@ -95,8 +98,11 @@ button.primary {
 }
 button.primary:hover { filter: brightness(1.07); color: #fff; background: linear-gradient(135deg, #3b76f6, var(--primary-deep)); }
 button.danger:hover { border-color: var(--err); color: var(--err); background: #fdf3f3; }
-button.small { padding: 3px 8px; font-size: 12px; border-radius: 6px; }
+button.small { height: 30px; padding: 0 12px; font-size: 12px; border-radius: 6px; }
 button:disabled { opacity: .5; cursor: not-allowed; }
+/* 功能开关等并排大按钮：等宽 */
+.btn-equal { display: flex; gap: 10px; }
+.btn-equal > button { flex: 1 1 0; min-width: 0; height: 42px; font-size: 14px; }
 
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .row > * { flex: 1; min-width: 140px; }
