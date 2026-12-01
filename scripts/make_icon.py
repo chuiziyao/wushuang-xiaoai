@@ -1,8 +1,16 @@
 """生成桌面版应用图标 assets/icon.ico 与 assets/icon.png（Pillow 绘制，无外部素材）。"""
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+
+# Windows CI 控制台可能为 cp1252/GBK：避免中文输出 UnicodeEncodeError
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "assets"

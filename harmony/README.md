@@ -25,6 +25,30 @@ ArkTS WebView 壳工程：连接运行在电脑/NAS 上的「无双小爱同学�
 > 说明：本仓库 CI 不含华为签名工具链，HAP 需在 DevEco Studio 内一键构建；
 > 工程代码与桌面版/Web 后台完全解耦，服务升级无需重装 App。
 
+## 命令行构建 + 签名（不开 DevEco GUI）
+
+构建（需 DevEco 自带 node/java，SDK 已装）：
+
+```powershell
+$env:DEVECO_SDK_HOME="C:\Program Files\Huawei\DevEco Studio\sdk"
+$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"   # 提供 java
+$env:PATH="C:\Program Files\Huawei\DevEco Studio\tools\node;$env:JAVA_HOME\bin;$env:PATH"
+& "C:\Program Files\Huawei\DevEco Studio\tools\hvigor\bin\hvigorw.bat" assembleHap --mode module -p buildMode=debug --no-daemon
+# 产物: entry/build/default/outputs/default/entry-default-unsigned.hap
+```
+
+签名（真机安装必需；证书由 DevEco「Signing Configs → Automatically generate
+signature」登录华为账号生成 .p12/.cer/.p7b 后导出）：
+
+```powershell
+python scripts/sign_harmony.py --hap entry/build/default/outputs/default/entry-default-unsigned.hap `
+  --keystore my.p12 --key-alias myalias --keystore-pwd XXX --key-pwd XXX `
+  --cert my.cer --profile my.p7b --out dist/无双遥控器-signed.hap
+hdc install dist/无双遥控器-signed.hap
+```
+
+> 未签名的 `*-unsigned.hap` 仅作构建产物/ CI 附件，**不能直接真机安装**。
+
 ## 权限
 
 仅 `ohos.permission.INTERNET`（访问局域网内的无双服务）。
