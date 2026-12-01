@@ -141,12 +141,17 @@ def test_make_playlist_empty_group(seeded):
 
 
 def test_library_page_renders(seeded):
-    # 顶层返回外壳(持久导航+iframe)；iframe 内返回纯内容页
+    # 顶层返回外壳(持久导航+iframe)；iframe 内返回纯内容页（不嵌套外壳）
     shell = seeded.get("/music")
     assert shell.status_code == 200 and "wsframe" in shell.text
+    assert "frame=1" in shell.text  # iframe src 带显式 frame 参数
+    for headers in ({"Sec-Fetch-Dest": "iframe"}, {}):
+        r = seeded.get("/music?frame=1", headers=headers)
+        assert r.status_code == 200
+        assert "wsframe" not in r.text  # 内容页不能再套外壳
+        assert "加入歌单" in r.text and "生成歌单" in r.text
     r = seeded.get("/music", headers={"Sec-Fetch-Dest": "iframe"})
-    assert r.status_code == 200
-    assert "加入歌单" in r.text and "生成歌单" in r.text
+    assert "wsframe" not in r.text
     # 旧路由重定向到合并后的音乐页（兼容旧 APK/书签）
     for old in ("/library", "/player", "/online"):
         rr = seeded.get(old, follow_redirects=False)

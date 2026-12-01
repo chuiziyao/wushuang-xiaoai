@@ -6,7 +6,7 @@ async function api(path, method = 'GET', body = null) {
     opt.body = JSON.stringify(body);
   }
   const resp = await fetch(path, opt);
-  if (resp.status === 401) { location.href = '/login'; throw new Error('未登录'); }
+  if (resp.status === 401) { location.href = (window.parent !== window ? '/login?frame=1' : '/login'); throw new Error('未登录'); }
   let data = null;
   try { data = await resp.json(); } catch (e) { /* 无 JSON 体 */ }
   if (!resp.ok) {

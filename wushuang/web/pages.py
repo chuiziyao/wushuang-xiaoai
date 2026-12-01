@@ -35,24 +35,33 @@ STATUS_ZH = {
 templates.env.filters["zhstatus"] = lambda s: STATUS_ZH.get(s, s)
 
 
+def _is_frame(request: Request) -> bool:
+    """是否处于外壳 iframe 内：显式 ?frame=1 优先（不依赖浏览器 Sec-Fetch-Dest 头）。"""
+    return (request.query_params.get("frame") == "1"
+            or request.headers.get("sec-fetch-dest", "").lower() == "iframe")
+
+
+def _frame_url(request: Request, path: str) -> str:
+    return path + ("?frame=1" if _is_frame(request) else "")
+
+
 def _render(request: Request, name: str, active: str, status_code: int = 200, **extra):
     settings = getattr(request.app.state, "settings", None)
+    frame = _is_frame(request)
     ctx = {
         "request": request,
         "app_name": APP_NAME,
         "version": __version__,
         "active": active,
         "desktop": bool(getattr(settings, "desktop", False)),
+        "frame": frame,
         **extra,
     }
-    # 外壳架构：顶层(document)返回 shell(持久导航+后台播放器+iframe)；
-    # iframe 内(Sec-Fetch-Dest: iframe)返回纯内容页。切换页面不中断网页播放。
-    in_frame = request.headers.get("sec-fetch-dest", "").lower() == "iframe"
-    if in_frame:
+    # 外壳架构：顶层返回 shell(持久导航+后台播放器+iframe)；iframe 内返回纯内容页。
+    if frame:
         return templates.TemplateResponse(request, name, ctx, status_code=status_code)
     inner = request.url.path
-    if request.url.query:
-        inner += "?" + request.url.query
+    inner += ("?" + request.url.query + "&frame=1") if request.url.query else "?frame=1"
     shell_ctx = {
         "request": request,
         "app_name": APP_NAME,
@@ -81,7 +90,7 @@ def build_pages_router() -> APIRouter:
             return _render(request, "login.html", "login",
                            status_code=401, error="密码错误")
         token = await create_session(storage)
-        resp = RedirectResponse("/", status_code=303)
+        resp = RedirectResponse(_frame_url(request, "/"), status_code=303)
         resp.set_cookie(
             COOKIE_NAME, token, httponly=True, samesite="lax", max_age=7 * 86400
         )
@@ -98,7 +107,7 @@ def build_pages_router() -> APIRouter:
 
     async def _guard(request: Request):
         if not await is_admin(request):
-            return RedirectResponse("/login", status_code=303)
+            return RedirectResponse(_frame_url(request, "/login"), status_code=303)
         return None
 
     async def _music_platforms(request: Request) -> list[dict]:
@@ -190,15 +199,15 @@ def build_pages_router() -> APIRouter:
     # 旧的音乐/曲库/在线音源/播放页统一并入「音乐」单页（保留路由重定向，兼容旧 APK/书签）
     @router.get("/library")
     async def library_page(request: Request):
-        return RedirectResponse("/music", status_code=303)
+        return RedirectResponse(_frame_url(request, "/music"), status_code=303)
 
     @router.get("/online")
     async def online_page(request: Request):
-        return RedirectResponse("/music", status_code=303)
+        return RedirectResponse(_frame_url(request, "/music"), status_code=303)
 
     @router.get("/player")
     async def player_page(request: Request):
-        return RedirectResponse("/music", status_code=303)
+        return RedirectResponse(_frame_url(request, "/music"), status_code=303)
 
     @router.get("/chat", response_class=HTMLResponse)
     async def chat_page(request: Request):
