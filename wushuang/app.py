@@ -68,6 +68,7 @@ async def lifespan(app: FastAPI):
     scheduler = SyncScheduler(storage, sync)
     music = MusicEngine(storage, settings)
     transcode = TranscodeWorker(storage, settings)
+    transcode.is_busy = music.any_playing
     llm = LLMEngine(storage, box)
     dispatcher = Dispatcher(manager, storage, music, llm)
 

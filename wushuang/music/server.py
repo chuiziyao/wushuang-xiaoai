@@ -12,14 +12,29 @@ Range/续播交给 Starlette FileResponse 原生处理（高效、支持拖动�
 
 from __future__ import annotations
 
+import logging
 import mimetypes
+import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, RedirectResponse
+from starlette.background import BackgroundTask
 
 from .library import is_online_track
 from .transcode import ensure_cache, ffmpeg_available, should_transcode
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _log_media(track_id: int, t0: float, size: int, rng: str | None,
+               busy: bool) -> None:
+    dt = time.monotonic() - t0
+    if dt > 1.0:
+        _LOGGER.warning("媒体流慢请求 id=%s %.2fs size=%s range=%s 播放中=%s",
+                        track_id, dt, size, rng, busy)
+    else:
+        _LOGGER.debug("媒体流 id=%s %.3fs size=%s range=%s", track_id, dt, size, rng)
 
 
 def build_media_router() -> APIRouter:
@@ -27,6 +42,7 @@ def build_media_router() -> APIRouter:
 
     @router.get("/media/{track_id}")
     async def media(track_id: int, request: Request):
+        t0 = time.monotonic()
         st = request.app.state
         track = await st.storage.get_track(track_id)
         if not track:
@@ -39,6 +55,9 @@ def build_media_router() -> APIRouter:
             raise HTTPException(404, "file missing")
 
         ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        rng = request.headers.get("range")
+        busy = bool(getattr(st, "transcode", None) and st.transcode.is_busy
+                    and st.transcode.is_busy())
 
         # 高解析实时/缓存转码（默认关闭；无 ffmpeg 自动跳过）
         if ((await st.storage.get_setting("media_transcode_hires", "false")) == "true"
@@ -46,12 +65,17 @@ def build_media_router() -> APIRouter:
             size = path.stat().st_size
             dur = float(track.get("duration") or 0)
             if should_transcode(path, size, dur):
-                # 未缓存则入队后台预转码，本次阻塞转一次（之后命中缓存秒开）
                 cached = await ensure_cache(st.settings.data_dir, track_id, path)
                 if cached is not None:
-                    return FileResponse(cached, media_type="audio/mpeg")
+                    return FileResponse(
+                        cached, media_type="audio/mpeg",
+                        background=BackgroundTask(
+                            _log_media, track_id, t0, cached.stat().st_size, rng, busy))
                 # 转码失败：回退原样流
 
-        return FileResponse(path, media_type=ctype)
+        return FileResponse(
+            path, media_type=ctype,
+            background=BackgroundTask(
+                _log_media, track_id, t0, path.stat().st_size, rng, busy))
 
     return router

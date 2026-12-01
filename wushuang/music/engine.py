@@ -110,6 +110,11 @@ class MusicEngine:
         self._monitors: dict[str, asyncio.Task] = {}
 
     # ---------- 对外状态（仪表盘用） ----------
+    def any_playing(self) -> bool:
+        """是否有任一音箱正在播放（未暂停）。供后台任务让路判断。"""
+        return any(st.playing and not st.paused and st.tracks
+                   for st in self._states.values())
+
     def now_playing(self, did: str) -> dict | None:
         st = self._states.get(did)
         if not st:

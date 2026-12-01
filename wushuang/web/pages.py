@@ -152,49 +152,37 @@ def build_pages_router() -> APIRouter:
         storage = request.app.state.storage
         settings = request.app.state.settings
         from ..music.library import display_folder
+        devices = [d for d in await storage.list_devices() if d["enabled"]]
+        counts = await storage.playlist_track_counts()
         pls = await storage.list_playlists()
         for p in pls:
+            p["count"] = counts.get(p["id"], 0)
             p["folder_display"] = display_folder(
                 settings.music_dir, settings.music_host_dir, p.get("folder") or "")
+        features = {
+            "llm": (await storage.get_setting("feature_llm", "true")) == "true",
+            "music": (await storage.get_setting("feature_music", "true")) == "true",
+        }
         return _render(
             request, "music.html", "music",
-            playlists=pls,
+            devices=devices, playlists=pls, features=features,
             tracks=await storage.count_tracks(),
-            netease=await storage.get_music_account("netease") or {},
-            music_platforms=await _music_platforms(request),
-            syncs=await storage.recent_sync_logs(limit=10),
             music_dir=str(settings.music_dir),
             music_host_dir=settings.music_host_dir or str(settings.music_dir),
         )
 
-    @router.get("/library", response_class=HTMLResponse)
+    # 旧的音乐/曲库/在线音源/播放页统一并入「音乐」单页（保留路由重定向，兼容旧 APK/书签）
+    @router.get("/library")
     async def library_page(request: Request):
-        if (r := await _guard(request)) is not None:
-            return r
-        storage = request.app.state.storage
-        devices = [d for d in await storage.list_devices() if d["enabled"]]
-        return _render(request, "library.html", "library",
-                       devices=devices, playlists=await storage.list_playlists())
+        return RedirectResponse("/music", status_code=303)
 
-    @router.get("/online", response_class=HTMLResponse)
+    @router.get("/online")
     async def online_page(request: Request):
-        if (r := await _guard(request)) is not None:
-            return r
-        storage = request.app.state.storage
-        devices = [d for d in await storage.list_devices() if d["enabled"]]
-        pl = await storage.get_playlist_by_name("在线音源")
-        tracks = [t for t in await storage.tracks_by_playlist(pl["id"])
-                  if t["source"] == "online"] if pl else []
-        return _render(request, "online.html", "online",
-                       devices=devices, tracks=tracks)
+        return RedirectResponse("/music", status_code=303)
 
-    @router.get("/player", response_class=HTMLResponse)
+    @router.get("/player")
     async def player_page(request: Request):
-        if (r := await _guard(request)) is not None:
-            return r
-        storage = request.app.state.storage
-        devices = [d for d in await storage.list_devices() if d["enabled"]]
-        return _render(request, "player.html", "player", devices=devices)
+        return RedirectResponse("/music", status_code=303)
 
     @router.get("/chat", response_class=HTMLResponse)
     async def chat_page(request: Request):

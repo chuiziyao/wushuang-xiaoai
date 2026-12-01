@@ -280,6 +280,13 @@ class Dispatcher:
         intent = route(question, triggers)
         if intent.kind == "pass":
             return
+        # 功能独立开关：关闭的分支放行给小爱原生（不拦截）
+        if intent.kind in ("music", "control"):
+            if (await self.storage.get_setting("feature_music", "true")) != "true":
+                return
+        elif intent.kind == "llm":
+            if (await self.storage.get_setting("feature_llm", "true")) != "true":
+                return
         _LOGGER.info(
             "[%s] %r -> %s/%s kw=%r",
             speaker.name, question, intent.kind, intent.action, intent.keyword,

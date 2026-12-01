@@ -141,9 +141,13 @@ def test_make_playlist_empty_group(seeded):
 
 
 def test_library_page_renders(seeded):
-    r = seeded.get("/library")
+    r = seeded.get("/music")
     assert r.status_code == 200
-    assert "加入歌单" in r.text and "生成同名歌单" in r.text
+    assert "加入歌单" in r.text and "生成歌单" in r.text
+    # 旧路由重定向到合并后的音乐页（兼容旧 APK/书签）
+    for old in ("/library", "/player", "/online"):
+        rr = seeded.get(old, follow_redirects=False)
+        assert rr.status_code == 303 and rr.headers["location"] == "/music"
 
 
 def test_api_requires_auth(client):

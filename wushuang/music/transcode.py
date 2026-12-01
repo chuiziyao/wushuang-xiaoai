@@ -56,8 +56,13 @@ def cache_path(data_dir: Path, track_id: int, src: Path) -> Path:
     return Path(data_dir) / "transcode_cache" / f"{key}.mp3"
 
 
-async def ensure_cache(data_dir: Path, track_id: int, src: Path) -> Path | None:
-    """转码为缓存 MP3（原子写 + 并发锁）。已存在直接返回；失败返回 None。"""
+async def ensure_cache(data_dir: Path, track_id: int, src: Path,
+                       low_priority: bool = False) -> Path | None:
+    """转码为缓存 MP3（原子写 + 并发锁）。已存在直接返回；失败返回 None。
+
+    low_priority=True（后台预转码）时用 nice/ionice 降低 CPU/IO 优先级并限制
+    ffmpeg 线程数，避免与正在播放的媒体流抢磁盘/CPU 导致音箱卡顿。
+    """
     out = cache_path(data_dir, track_id, src)
     if out.is_file() and out.stat().st_size > 0:
         return out
@@ -70,9 +75,17 @@ async def ensure_cache(data_dir: Path, track_id: int, src: Path) -> Path | None:
             return out
         out.parent.mkdir(parents=True, exist_ok=True)
         part = out.with_suffix(".part")
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(src)]
+        if low_priority:
+            cmd += ["-threads", "2"]
+            prefix = []
+            if shutil.which("nice"):
+                prefix += ["nice", "-n", "19"]
+            if shutil.which("ionice"):
+                prefix += ["ionice", "-c", "3"]
+            cmd = prefix + cmd
         proc = await asyncio.create_subprocess_exec(
-            ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
-            *TRANSCODE_ARGS, str(part),
+            *cmd, *TRANSCODE_ARGS, str(part),
             stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
         try:
             rc = await asyncio.wait_for(proc.wait(), timeout=600)
@@ -98,6 +111,8 @@ class TranscodeWorker:
         self.settings = settings
         self._pending: set[int] = set()
         self._task: asyncio.Task | None = None
+        # 由 app 注入：返回 True 表示有音箱正在播放（预转码应让路）
+        self.is_busy = None
 
     def enabled(self) -> bool:
         return self.settings.data_dir is not None and ffmpeg_available()
@@ -141,6 +156,10 @@ class TranscodeWorker:
                 if not await self.is_on():
                     await asyncio.sleep(15)
                     continue
+                # 播放中让路：预转码的磁盘/CPU 占用会让音箱缓冲卡顿
+                if self.is_busy and self.is_busy():
+                    await asyncio.sleep(5)
+                    continue
                 if not self._pending:
                     await asyncio.sleep(10)
                     continue
@@ -151,7 +170,8 @@ class TranscodeWorker:
                 src = Path(track["path"])
                 if not src.is_file():
                     continue
-                await ensure_cache(self.settings.data_dir, tid, src)
+                await ensure_cache(self.settings.data_dir, tid, src,
+                                   low_priority=True)
                 await asyncio.sleep(1)  # 低优先级，让出 CPU
             except asyncio.CancelledError:
                 raise

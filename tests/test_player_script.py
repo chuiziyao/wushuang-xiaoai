@@ -28,14 +28,15 @@ def test_player_inline_script_syntax(tmp_path):
     env = Environment(loader=FileSystemLoader(str(TEMPLATES)), autoescape=True)
     from wushuang.utils.timefmt import fmt_ts
     env.filters["localtime"] = fmt_ts
-    for tpl in ("player.html", "music.html", "library.html"):
+    for tpl in ("music.html",):
         html = env.get_template(tpl).render(
-            app_name="x", version="0", active="player",
+            app_name="x", version="0", active="music",
             devices=[{"did": "d1", "name": "Pro", "hardware": "LX06",
                       "enabled": 1, "config_json": "{}", "updated_at": "x"}],
             playlists=[], tracks=0, syncs=[], music_dir="/music",
             music_host_dir="/volume1/Music",
             music_platforms=[], netease={},
+            features={"llm": True, "music": True},
         )
         scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
         assert scripts, f"{tpl} 应含内联脚本"

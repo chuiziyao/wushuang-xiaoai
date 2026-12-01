@@ -1,194 +1,639 @@
 {% extends "base.html" %}
+{% block title %}音乐 · {{ app_name }}{% endblock %}
 {% block content %}
-<section class="panel">
-  <h3>本地曲库 <span class="badge">{{ tracks }} 首</span></h3>
-  {% if desktop %}
-  <p class="muted small">媒体目录：<code>{{ music_dir }}</code>（可在「设置」页修改）。
-  把<b>歌曲或视频</b>放入该目录（或本地歌单目录）后点扫描；视频会尽力推送给音箱（带屏机型可显示画面）。</p>
-  {% else %}
-  <p class="muted small">音乐目录（NAS）：<code>{{ music_host_dir }}</code>（容器内 <code>{{ music_dir }}</code>）。
-  把歌曲放入该目录（或本地歌单目录）后点扫描；远端歌单自动同步到 <code>平台名/歌单名</code> 子目录，下载目录见歌单列表。</p>
-  {% endif %}
-  <button class="primary" onclick="scanLibrary()">扫描曲库</button>
-  <span id="scan-result" class="muted small"></span>
-</section>
+<style>
+  .m-top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .out-toggle { display:flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .out-toggle button { border:none; border-radius:0; padding:8px 14px; background:#fff; }
+  .out-toggle button.on { background:var(--primary); color:#fff; }
+  .m-top select { width:auto; min-width:150px; margin:0; }
+  .np-card { background:linear-gradient(135deg,#1c2431,#233047); color:#fff; border-radius:14px; padding:16px; margin-top:12px; }
+  .np-title { font-size:1.2em; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .np-sub { color:#9fb0c8; margin-top:2px; font-size:.88em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .np-prog { display:flex; gap:8px; align-items:center; margin-top:10px; color:#9fb0c8; font-size:12px; }
+  .np-prog input[type=range] { flex:1; margin:0; }
+  .ctl-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:12px; }
+  .ctl-grid button { font-size:1.25em; padding:10px 0; border-radius:10px; background:#2c3a50; border-color:#2c3a50; color:#fff; }
+  .ctl-grid button:hover { background:#3a4a63; color:#fff; }
+  .mode-row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .mode-row button { background:#2c3a50; border-color:#2c3a50; color:#cfd8e6; border-radius:999px; padding:5px 12px; font-size:12px; }
+  .mode-row button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .vol-row { display:flex; gap:10px; align-items:center; margin-top:10px; color:#9fb0c8; }
+  .vol-row input[type=range] { flex:1; margin:0; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 10px; }
+  .tabs button { border-radius:999px; padding:6px 14px; }
+  .tabs button.on { background:var(--ok); border-color:var(--ok); color:#fff; }
+  .searchbar { display:flex; gap:8px; margin-bottom:10px; }
+  .searchbar input { flex:1; margin:0; }
+  .toolbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; padding:8px 10px; background:#f8fafc; border:1px solid var(--line); border-radius:10px; }
+  .toolbar .sel-info { font-size:13px; color:var(--muted); }
+  .toolbar .sel-info b { color:var(--primary); }
+  .toolbar .spacer { flex:1; }
+  .rowline { display:flex; align-items:center; gap:10px; padding:8px 8px; border-bottom:1px solid #eef1f4; border-radius:8px; }
+  .rowline:hover { background:#f7f9fc; }
+  .rowline.checked { background:#eef4ff; }
+  .rowline input[type=checkbox] { width:16px; height:16px; margin:0; flex:0 0 auto; }
+  .rl-meta { flex:1; min-width:0; }
+  .rl-title { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rl-sub { color:#8a94a3; font-size:.85em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rl-dur { color:var(--muted); font-size:12px; flex:0 0 auto; }
+  .rl-play { flex:0 0 auto; width:40px; height:32px; border-radius:8px; padding:0; }
+  .grp-icon { font-size:18px; width:36px; height:36px; display:flex; align-items:center; justify-content:center; background:#eef2f8; border-radius:10px; flex:0 0 auto; }
+  .ctx-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:8px 0; padding:8px 10px; background:#f5f8ff; border:1px solid #dbe6fb; border-radius:10px; }
+  .ctx-bar .t { font-weight:700; }
+  .ctx-bar .acts { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .pager { display:flex; gap:8px; align-items:center; justify-content:center; margin-top:10px; flex-wrap:wrap; }
+  .empty { text-align:center; color:var(--muted); padding:24px 0; }
+  details.adv { margin-top:12px; }
+  details.adv summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .chips button { border-radius:999px; padding:5px 12px; font-size:12px; }
+  .feat-off { background:#fff4e0; border:1px solid #f0c36d; color:#8a5a00; border-radius:10px; padding:8px 12px; margin-bottom:10px; font-size:13px; }
+</style>
 
-<section class="panel">
-  <h3>添加歌单</h3>
-  <div class="row">
-    <label>歌单名称<input id="pl-name" placeholder="例如：我喜欢的音乐"></label>
-    <label>备注（可选，给人看）<input id="pl-remark" placeholder="例如：祁厅长DJ合集"></label>
-    <label id="pl-folder-wrap">已有歌曲目录（可选）<input id="pl-folder" placeholder="留空=新建子目录；或填已有目录，如 {{ music_host_dir }}/DJ合集"></label>
-    <label>类型
-      <select id="pl-source" onchange="onSourceChange()">
-        <option value="local">本地歌单（自建目录放歌）</option>
-        {% for p in music_platforms %}
-        <option value="{{ p.name }}" {{ 'disabled' if not p.ready }}>{{ p.label }}歌单（定时同步）{{ '〔待接入〕' if not p.ready }}</option>
-        {% endfor %}
-      </select>
-    </label>
-    {% if not desktop %}<label>定时同步 cron（可选）<input id="pl-cron" placeholder="0 4 * * *（每天凌晨4点）"></label>{% endif %}
-    <button class="primary" onclick="addPlaylist()">添加</button>
-  </div>
-  <div id="netease-picker" style="display:none;margin-top:10px">
-    <button onclick="loadRemotePlaylists()">拉取我的歌单</button>
-    <select id="ncm-pl-select" style="margin-top:8px" onchange="pickRemotePlaylist()">
-      <option value="">— 选择歌单 —</option>
-    </select>
-    <input type="hidden" id="pl-remote-id">
-    <p class="muted small">选择后自动填入歌单名与 ID；也可手动输入歌单 ID。VIP 歌曲需要登录 VIP 账号。</p>
-  </div>
-</section>
-
-<section class="panel">
-  <h3>歌单列表</h3>
-  <table>
-    <thead><tr><th>名称</th><th>来源</th><th>备注</th><th title="定时同步表达式，如 0 4 * * * = 每天凌晨4点；— 表示不定时">cron（定时同步）</th><th>上次同步</th><th>状态</th><th>操作</th></tr></thead>
-    <tbody>
-      {% for p in playlists %}
-      <tr>
-        <td>{{ p.name }}<div class="muted small">目录：{{ p.folder_display or '—' }}</div></td>
-        <td><span class="badge {{ 'ok' if p.source!='local' }}">{{ p.source }}</span></td>
-        <td class="small">{{ p.remark or '—' }}
-          <button class="small" onclick='editRemark({{ p.id }}, {{ (p.remark or "")|tojson }})'>改</button></td>
-        <td class="small"><code>{{ p.cron or '—' }}</code>
-          <button class="small" onclick="editCron({{ p.id }}, '{{ p.cron }}')">改</button></td>
-        <td class="small">{{ p.last_sync_at|localtime('%Y-%m-%d %H:%M') }}</td>
-        <td class="small" id="pl-status-{{ p.id }}">{{ p.last_status or '—' }}</td>
-        <td>
-          {% if p.source!='local' %}
-          <button class="small primary" onclick="syncPlaylist({{ p.id }})">立即同步</button>
-          {% endif %}
-          <button class="small" onclick='editName({{ p.id }}, {{ p.name|tojson }})'>重命名</button>
-          <button class="small danger" onclick="delPlaylist({{ p.id }})">删除</button>
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="6" class="muted">还没有歌单</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
-
-{% if not desktop %}
-<section class="panel">
-  <h3>同步日志</h3>
-  <table>
-    <thead><tr><th>时间</th><th>歌单ID</th><th>新增</th><th>跳过</th><th>失败</th><th>说明</th></tr></thead>
-    <tbody>
-      {% for s in syncs %}
-      <tr><td class="small">{{ s.ts|localtime('%Y-%m-%d %H:%M') }}</td><td>{{ s.playlist_id }}</td>
-          <td>{{ s.added }}</td><td>{{ s.skipped }}</td><td>{{ s.failed }}</td>
-          <td class="small">{{ s.message }}</td></tr>
-      {% else %}
-      <tr><td colspan="6" class="muted">暂无同步记录</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</section>
+{% if not features.music %}
+<div class="feat-off">🎵 音乐播放功能已在「设置」中关闭。音箱将把点歌指令交还小爱原生处理；本页仍可浏览/本机试听。到设置开启后恢复推送音箱。</div>
 {% endif %}
+
+<section class="panel">
+  <div class="m-top">
+    <div class="out-toggle" id="out-toggle">
+      <button id="out-speaker" onclick="setOutput('speaker')">🔊 音箱</button>
+      <button id="out-web" onclick="setOutput('web')">🌐 本机/网页</button>
+    </div>
+    <select id="dev" title="选择音箱"></select>
+    <span class="muted small" id="lib-count"></span>
+    <span style="flex:1"></span>
+    <button onclick="scanLibrary()">扫描曲库</button>
+  </div>
+
+  <div class="np-card">
+    <div class="np-title" id="np-title">未在播放</div>
+    <div class="np-sub" id="np-sub">点下面的歌开始播放</div>
+    <div class="np-prog" id="np-prog" style="display:none">
+      <span id="np-cur">0:00</span>
+      <input type="range" id="np-seek" min="0" max="100" value="0" step="0.1">
+      <span id="np-dur">0:00</span>
+    </div>
+    <div class="ctl-grid">
+      <button onclick="ctl('prev')" title="上一首">⏮</button>
+      <button onclick="ctl('toggle')" id="btn-toggle" title="播放/暂停">▶</button>
+      <button onclick="ctl('next')" title="下一首">⏭</button>
+      <button onclick="ctl('stop')" title="停止">⏹</button>
+    </div>
+    <div class="mode-row">
+      <button id="m-order" onclick="setMode('order')">列表循环</button>
+      <button id="m-one" onclick="setMode('loop_one')">单曲循环</button>
+      <button id="m-shuffle" onclick="setMode('shuffle')">随机播放</button>
+    </div>
+    <div class="vol-row">
+      <button onclick="volBy(-10)">🔉</button>
+      <input type="range" id="vol" min="0" max="100" value="60">
+      <button onclick="volBy(10)">🔊</button>
+      <span id="vol-num" style="width:3em;text-align:right">60</span>
+    </div>
+  </div>
+
+  <details class="adv">
+    <summary>音箱高级（状态切换 / 原生指令）</summary>
+    <div class="m-top" style="margin-top:8px">
+      <span class="muted small">音箱状态：</span>
+      <button id="mode-wushuang" onclick="setSpMode('wushuang')">无双小爱</button>
+      <button id="mode-native" onclick="setSpMode('native')">小爱原始</button>
+    </div>
+    <div class="chips" id="native-presets"></div>
+    <div class="searchbar" style="margin-top:8px">
+      <input id="native-text" placeholder="原生指令，如：播放今天的新闻" onkeydown="if(event.key==='Enter')sendNative()">
+      <button class="primary" onclick="sendNative()">发送</button>
+    </div>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="tabs" id="tabs">
+    <button data-t="pl" onclick="setTab('pl')">📃 歌单</button>
+    <button data-t="all" onclick="setTab('all')">全部</button>
+    <button data-t="artist" onclick="setTab('artist')">🎤 歌手</button>
+    <button data-t="album" onclick="setTab('album')">💿 专辑</button>
+    <button data-t="folder" onclick="setTab('folder')">📁 文件夹</button>
+    <button data-t="online" onclick="setTab('online')">📡 在线音源</button>
+  </div>
+  <div class="searchbar" id="searchbar">
+    <input id="q" placeholder="搜索歌名 / 歌手 / 专辑" onkeydown="if(event.key==='Enter')doSearch()">
+    <button class="primary" onclick="doSearch()">搜索</button>
+    <button onclick="clearSearch()">清除</button>
+  </div>
+  <div class="ctx-bar" id="ctx-bar" style="display:none">
+    <button onclick="backCtx()">‹ 返回</button>
+    <span class="t" id="ctx-title"></span>
+    <span class="acts" id="ctx-acts"></span>
+  </div>
+  <div class="toolbar" id="toolbar" style="display:none">
+    <span class="sel-info">已选 <b id="sel-count">0</b> 首</span>
+    <button class="primary" onclick="openAddModal(false)">加入歌单</button>
+    <button onclick="openAddModal(true)">＋ 新建歌单</button>
+    <button id="btn-remove" class="danger" style="display:none" onclick="removeFromPlaylist()">从歌单移除</button>
+    <span class="spacer"></span>
+    <button onclick="selectAll()">全选本页</button>
+    <button onclick="clearSel()">清空</button>
+  </div>
+  <div id="list"></div>
+  <div class="pager" id="pager">
+    <button onclick="goFirst()">首页</button>
+    <button onclick="pageBy(-1)">上一页</button>
+    <span id="pg-info" class="muted small">1</span>
+    <button onclick="pageBy(1)">下一页</button>
+    <button onclick="goLast()">末页</button>
+  </div>
+</section>
 {% endblock %}
 
 {% block scripts %}
 <script>
-function onSourceChange() {
-  const src = document.getElementById('pl-source').value;
-  document.getElementById('netease-picker').style.display = src !== 'local' ? '' : 'none';
-  document.getElementById('pl-folder-wrap').style.display = src === 'local' ? '' : 'none';
+const DEVICES = {{ devices|tojson }};
+let PLAYLISTS = {{ playlists|tojson }};
+const FEATURES = {{ features|tojson }};
+const PAGE_SIZE = 50;
+const GROUP_ICON = { folder:'📁', album:'💿', artist:'🎤' };
+const GROUP_LABEL = { folder:'文件夹', album:'专辑', artist:'歌手' };
+const NATIVE_PRESETS = ['播放今天的新闻','今天天气怎么样','讲个笑话','播放睡前故事'];
+
+let output = localStorage.getItem('music_output') || 'speaker';
+let curDid = localStorage.getItem('player_did') || (DEVICES[0]||{}).did || '';
+let tab = 'pl', page = 1, lastTotal = 0, searching = false, searchQ = '';
+let folder='', album='', artist='', plFilter=null;
+let curTracks = [];
+const sel = new Set();
+
+/* ---------- 网页/APP 出声（浏览器 audio + MediaSession） ---------- */
+const audio = new Audio();
+audio.preload = 'auto';
+let wQueue = [], wIdx = 0, wMode = 'order', wPlaying = false, wErr = 0;
+audio.addEventListener('ended', () => { wErr = 0; wNext(1, true); });
+audio.addEventListener('error', () => {
+  wErr++;
+  if (wErr <= 3 && wQueue.length) { toast('该曲加载失败，自动下一首', false); wNext(1, true); }
+  else { wPlaying = false; renderNP(); }
+});
+audio.addEventListener('timeupdate', () => {
+  if (output !== 'web') return;
+  const d = audio.duration || 0, c = audio.currentTime || 0;
+  document.getElementById('np-cur').textContent = fmtDur(c) || '0:00';
+  document.getElementById('np-dur').textContent = fmtDur(d) || '0:00';
+  if (d) document.getElementById('np-seek').value = (c / d * 100).toFixed(1);
+});
+audio.addEventListener('play', () => { wPlaying = true; renderNP(); });
+audio.addEventListener('pause', () => { wPlaying = false; renderNP(); });
+document.getElementById('np-seek').addEventListener('input', function () {
+  if (output === 'web' && audio.duration) audio.currentTime = this.value / 100 * audio.duration;
+});
+function trackUrl(t) {
+  return /^https?:\/\//.test(t.path || '') ? t.path : ('/media/' + t.id);
 }
-async function loadRemotePlaylists() {
-  const src = document.getElementById('pl-source').value;
-  const r = await run(() => api('/api/music/' + src + '/playlists'));
-  const sel = document.getElementById('ncm-pl-select');
-  sel.innerHTML = '<option value="">— 选择歌单 —</option>' +
-    r.playlists.map(p => '<option value="' + esc(p.id) + '" data-name="' + esc(p.name) + '">' +
-      esc(p.name) + '（' + p.trackCount + '首）</option>').join('');
+function wLoad(i) {
+  wIdx = (i + wQueue.length) % wQueue.length;
+  const t = wQueue[wIdx];
+  wErr = 0;
+  audio.src = trackUrl(t);
+  audio.play().catch(() => {});
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: t.title || '', artist: t.artist || '', album: t.album || '' });
+    navigator.mediaSession.setActionHandler('play', () => audio.play());
+    navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+    navigator.mediaSession.setActionHandler('previoustrack', () => wNext(-1));
+    navigator.mediaSession.setActionHandler('nexttrack', () => wNext(1));
+  }
+  renderNP();
 }
-function pickRemotePlaylist() {
-  const sel = document.getElementById('ncm-pl-select');
-  const opt = sel.options[sel.selectedIndex];
-  if (!opt || !opt.value) return;
-  document.getElementById('pl-remote-id').value = opt.value;
-  document.getElementById('pl-name').value = opt.dataset.name;
+function wNext(dir, auto) {
+  if (!wQueue.length) return;
+  if (wMode === 'loop_one' && auto) { audio.currentTime = 0; audio.play(); return; }
+  if (wMode === 'shuffle') wLoad(Math.floor(Math.random() * wQueue.length));
+  else wLoad(wIdx + dir);
 }
-async function addPlaylist() {
-  const name = document.getElementById('pl-name').value.trim();
-  if (!name) { toast('请填写歌单名', false); return; }
-  const source = document.getElementById('pl-source').value;
-  const cronEl = document.getElementById('pl-cron');
-  const body = { name, source, cron: cronEl ? cronEl.value.trim() : '',
-                 remark: document.getElementById('pl-remark').value.trim(),
-                 folder: source === 'local' ? document.getElementById('pl-folder').value.trim() : '',
-                 remote_id: source !== 'local' ? document.getElementById('pl-remote-id').value : '' };
-  if (source !== 'local' && !body.remote_id) { toast('请选择或填写歌单 ID', false); return; }
-  const r = await run(() => api('/api/playlists', 'POST', body),
-                      source !== 'local' ? '歌单已添加，自动同步中' : '歌单已添加');
-  setTimeout(()=>location.reload(), 600);
+function playWeb(tracks, start) {
+  if (!tracks.length) { toast('没有可播放的曲目', false); return; }
+  wQueue = tracks; wLoad(start || 0);
 }
-async function editName(id, name) {
-  const r = await promptModal('重命名歌单', [
-    { key: 'name', label: '歌单名（语音口令用，建议纯数字）', value: name },
-  ], '保存');
-  if (!r || !r.name.trim() || r.name.trim() === name) return;
-  await run(() => api('/api/playlists/' + id + '/meta', 'POST', { name: r.name.trim() }), '已重命名');
-  setTimeout(()=>location.reload(), 400);
+
+/* ---------- 输出切换 / 设备 ---------- */
+function setOutput(o) {
+  output = o; localStorage.setItem('music_output', o);
+  document.getElementById('out-speaker').className = o === 'speaker' ? 'on' : '';
+  document.getElementById('out-web').className = o === 'web' ? 'on' : '';
+  document.getElementById('dev').style.display = o === 'speaker' ? '' : 'none';
+  document.getElementById('np-prog').style.display = o === 'web' ? '' : 'none';
+  if (o === 'speaker') { audio.pause(); loadState(); }
+  renderNP();
 }
-async function editRemark(id, remark) {
-  const r = await promptModal('歌单备注', [
-    { key: 'remark', label: '备注名（给人看的，如：祁厅长DJ合集；留空清除）', value: remark || '' },
-  ], '保存');
-  if (!r) return;
-  await run(() => api('/api/playlists/' + id + '/meta', 'POST', { remark: r.remark }), '备注已更新');
-  setTimeout(()=>location.reload(), 400);
+function initDev() {
+  const s = document.getElementById('dev');
+  s.innerHTML = DEVICES.map(d => '<option value="' + esc(d.did) + '">' + esc(d.name) + '</option>').join('')
+    || '<option value="">无启用设备</option>';
+  if (!DEVICES.some(d => d.did === curDid)) curDid = (DEVICES[0]||{}).did || '';
+  s.value = curDid;
+  s.onchange = () => { curDid = s.value; localStorage.setItem('player_did', curDid); loadState(); };
+}
+function needDevice() {
+  if (output === 'web') return true;
+  if (!curDid) { toast('无启用设备，请先到「设备」页启用音箱', false); return false; }
+  return true;
+}
+
+/* ---------- 播放控制（统一入口） ---------- */
+function ctl(action) {
+  if (output === 'web') {
+    if (action === 'toggle') { if (wPlaying) audio.pause(); else if (wQueue.length) audio.play(); else toast('先点一首歌', false); }
+    else if (action === 'next') wNext(1);
+    else if (action === 'prev') wNext(-1);
+    else if (action === 'stop') { audio.pause(); audio.currentTime = 0; wPlaying = false; renderNP(); }
+    return;
+  }
+  if (!needDevice()) return;
+  const map = { toggle: null, next: 'next', prev: 'prev', stop: 'stop' };
+  if (action === 'toggle') {
+    const paused = document.getElementById('btn-toggle').textContent === '▶';
+    run(() => api('/api/player/control', 'POST', { did: curDid, action: paused ? 'resume' : 'pause' })).then(loadState);
+    return;
+  }
+  run(() => api('/api/player/control', 'POST', { did: curDid, action: map[action] })).then(loadState);
+}
+function setMode(m) {
+  if (output === 'web') { wMode = m; renderNP(); return; }
+  if (!needDevice()) return;
+  const act = { order: 'loop_all', loop_one: 'loop_one', shuffle: 'shuffle' }[m];
+  run(() => api('/api/player/control', 'POST', { did: curDid, action: act })).then(loadState);
+}
+function volBy(d) {
+  const el = document.getElementById('vol');
+  const v = Math.max(0, Math.min(100, parseInt(el.value) + d));
+  el.value = v; setVol(v);
+}
+function setVol(v) {
+  document.getElementById('vol-num').textContent = v;
+  if (output === 'web') { audio.volume = v / 100; return; }
+  if (!curDid) return;
+  api('/api/player/control', 'POST', { did: curDid, action: 'volume_set', value: parseInt(v) }).catch(() => {});
+}
+document.getElementById('vol').addEventListener('input', function () { setVol(this.value); });
+
+function playTrack(t, list) {
+  if (output === 'web') {
+    const arr = list && list.length ? list : [t];
+    playWeb(arr, Math.max(0, arr.findIndex(x => x.id === t.id)));
+    return;
+  }
+  if (!needDevice()) return;
+  run(() => api('/api/player/play', 'POST', { did: curDid, track_id: t.id }), '已推送音箱').then(loadState);
+}
+async function playPlaylist(pid) {
+  const pl = PLAYLISTS.find(p => p.id === pid) || {};
+  if (output === 'web') {
+    const r = await api('/api/player/tracks?playlist_id=' + pid + '&page_size=200');
+    playWeb(r.tracks, 0); return;
+  }
+  if (!needDevice()) return;
+  await run(() => api('/api/player/play', 'POST', { did: curDid, playlist_id: pid }), '歌单推送音箱');
+  loadState();
+}
+async function playGroup(kind, name, m) {
+  if (output === 'web') {
+    const q = '/api/library/browse?mode=' + kind + '&page=1&page_size=200&' + kind + '=' + encodeURIComponent(name);
+    const r = await api(q); playWeb(r.tracks, 0); return;
+  }
+  if (!needDevice()) return;
+  const r = await run(() => api('/api/library/play_group', 'POST', { did: curDid, kind, name, mode: m || 'order' }));
+  toast('播放「' + name + '」共 ' + r.count + ' 首'); loadState();
+}
+async function playAllLocal(m) {
+  if (output === 'web') { playWeb(curTracks.length ? curTracks : [], 0); return; }
+  if (!needDevice()) return;
+  const r = await run(() => api('/api/library/play_all', 'POST', { did: curDid, mode: m }));
+  toast('共 ' + r.count + ' 首'); loadState();
+}
+
+/* ---------- 音箱状态轮询 ---------- */
+async function loadState() {
+  if (output !== 'web' && curDid) {
+    try {
+      const s = await api('/api/player/state?did=' + encodeURIComponent(curDid));
+      const np = s.now_playing;
+      document.getElementById('np-title').textContent = np ? np.title : '未在播放';
+      document.getElementById('np-sub').textContent = np
+        ? (np.artist || '未知歌手') + ' · ' + np.playlist + '（' + np.index + '/' + np.total + '）' + (np.paused ? ' · 已暂停' : '')
+        : '点下面的歌开始播放';
+      document.getElementById('btn-toggle').textContent = (np && !np.paused) ? '⏸' : '▶';
+      const lm = np ? np.mode : 'order';
+      setModeButtons(lm);
+      if (s.volume != null) { document.getElementById('vol').value = s.volume; document.getElementById('vol-num').textContent = s.volume; }
+      const md = s.mode || 'wushuang';
+      document.getElementById('mode-wushuang').className = md === 'wushuang' ? 'primary' : '';
+      document.getElementById('mode-native').className = md === 'native' ? 'primary' : '';
+    } catch (e) { /* 静默 */ }
+  } else if (output === 'web') renderNP();
+}
+function renderNP() {
+  if (output !== 'web') return;
+  const t = wQueue[wIdx];
+  document.getElementById('np-title').textContent = t ? (t.title || '未知') : '未在播放';
+  document.getElementById('np-sub').textContent = t
+    ? (t.artist || '未知歌手') + (t.album ? ' · ' + t.album : '') + '（' + (wIdx + 1) + '/' + wQueue.length + '）'
+    : '点下面的歌开始本机播放';
+  document.getElementById('btn-toggle').textContent = wPlaying ? '⏸' : '▶';
+  setModeButtons(wMode);
+}
+function setModeButtons(m) {
+  document.getElementById('m-order').className = m === 'order' ? 'on' : '';
+  document.getElementById('m-one').className = m === 'loop_one' ? 'on' : '';
+  document.getElementById('m-shuffle').className = m === 'shuffle' ? 'on' : '';
+}
+async function setSpMode(m) {
+  if (!curDid) { toast('请先选择音箱', false); return; }
+  await run(() => api('/api/player/mode', 'POST', { did: curDid, mode: m }), '已切换');
+  loadState();
+}
+async function sendNative() {
+  const t = document.getElementById('native-text').value.trim();
+  if (!t || !curDid) { toast('请输入指令并选择音箱', false); return; }
+  await run(() => api('/api/player/native', 'POST', { did: curDid, text: t }), '已发送');
+  document.getElementById('native-text').value = '';
+}
+function renderPresets() {
+  document.getElementById('native-presets').innerHTML =
+    NATIVE_PRESETS.map(p => '<button onclick="nativePreset(\'' + esc(p) + '\')">' + esc(p) + '</button>').join('');
+}
+function nativePreset(p) { document.getElementById('native-text').value = p; sendNative(); }
+
+/* ---------- 浏览 / 歌单 / 在线 ---------- */
+function setTab(t) {
+  tab = t; page = 1; folder = album = artist = ''; plFilter = null;
+  searching = false; searchQ = ''; document.getElementById('q').value = '';
+  sel.clear();
+  document.querySelectorAll('#tabs button').forEach(b => b.className = b.dataset.t === t ? 'on' : '');
+  document.getElementById('searchbar').style.display = (t === 'pl' || t === 'online') ? 'none' : '';
+  loadView();
+}
+function loadView() {
+  renderCtx();
+  if (tab === 'pl') return renderPlaylists();
+  if (tab === 'online') return renderOnline();
+  return loadBrowse();
+}
+function renderCtx() {
+  const bar = document.getElementById('ctx-bar');
+  const acts = document.getElementById('ctx-acts');
+  acts.innerHTML = '';
+  const mk = (label, cls, fn) => { const b = document.createElement('button'); b.textContent = label; if (cls) b.className = cls; b.onclick = fn; acts.appendChild(b); };
+  if (plFilter) {
+    const pl = PLAYLISTS.find(p => p.id === plFilter) || {};
+    document.getElementById('ctx-title').textContent = '歌单：' + (pl.name || plFilter);
+    mk('▶ 播放', 'primary', () => playPlaylist(plFilter));
+    bar.style.display = '';
+  } else if (folder || album || artist) {
+    const kind = folder ? 'folder' : album ? 'album' : 'artist';
+    const name = folder || album || artist;
+    document.getElementById('ctx-title').textContent = GROUP_LABEL[kind] + '：' + baseName(name);
+    mk('▶ 播放', 'primary', () => playGroup(kind, name, 'order'));
+    mk('🔀 随机', '', () => playGroup(kind, name, 'shuffle'));
+    mk('＋ 生成歌单', '', () => makeGroupPlaylist(kind, name));
+    bar.style.display = '';
+  } else bar.style.display = 'none';
+}
+function baseName(p) { return String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p; }
+function backCtx() {
+  if (plFilter) plFilter = null; else { folder = album = artist = ''; }
+  page = 1; loadView();
+}
+async function loadBrowse() {
+  let r;
+  if (searching) { r = await api('/api/library/search?q=' + encodeURIComponent(searchQ)); }
+  else if (plFilter) { r = await api('/api/library/browse?mode=playlist&playlist_id=' + plFilter + '&page=' + page + '&page_size=' + PAGE_SIZE); }
+  else {
+    r = await api('/api/library/browse?mode=' + tab + '&page=' + page + '&page_size=' + PAGE_SIZE
+      + (folder ? '&folder=' + encodeURIComponent(folder) : '')
+      + (album ? '&album=' + encodeURIComponent(album) : '')
+      + (artist ? '&artist=' + encodeURIComponent(artist) : ''));
+  }
+  const list = document.getElementById('list');
+  const showTracks = !r.groups;
+  document.getElementById('toolbar').style.display = showTracks ? '' : 'none';
+  document.getElementById('btn-remove').style.display = plFilter ? '' : 'none';
+  document.getElementById('pager').style.display = showTracks ? '' : 'none';
+  list.innerHTML = '';
+  if (r.groups) {
+    document.getElementById('lib-count').textContent = r.groups.length + ' 个分组';
+    r.groups.forEach(g => list.appendChild(groupRow(g)));
+    if (!r.groups.length) list.innerHTML = '<div class="empty">无本地歌曲，请先扫描曲库</div>';
+    document.getElementById('pg-info').textContent = '分组';
+    lastTotal = 0; curTracks = [];
+  } else {
+    lastTotal = r.total; curTracks = r.tracks;
+    document.getElementById('lib-count').textContent = r.total + ' 首';
+    r.tracks.forEach(t => list.appendChild(trackRow(t)));
+    if (!r.tracks.length) list.innerHTML = '<div class="empty">没有匹配的曲目</div>';
+    document.getElementById('pg-info').textContent = searching ? '搜索结果' : '第 ' + page + '/' + Math.max(1, Math.ceil(r.total / PAGE_SIZE)) + ' 页';
+  }
+  selCount();
+}
+function groupRow(g) {
+  const kind = tab;
+  const row = document.createElement('div'); row.className = 'rowline'; row.style.cursor = 'pointer';
+  const ic = document.createElement('span'); ic.className = 'grp-icon'; ic.textContent = GROUP_ICON[kind] || '📁';
+  const meta = document.createElement('div'); meta.className = 'rl-meta';
+  const ti = document.createElement('div'); ti.className = 'rl-title'; ti.textContent = kind === 'folder' ? baseName(g.name) : g.name; ti.title = g.name;
+  const su = document.createElement('div'); su.className = 'rl-sub'; su.textContent = g.count + ' 首';
+  meta.append(ti, su);
+  const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
+  bp.onclick = e => { e.stopPropagation(); playGroup(kind, g.name, 'order'); };
+  row.append(ic, meta, bp);
+  row.onclick = () => { if (kind === 'folder') folder = g.name; else if (kind === 'album') album = g.name; else artist = g.name; page = 1; loadView(); };
+  return row;
+}
+function trackRow(t) {
+  const row = document.createElement('div'); row.className = 'rowline';
+  const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = sel.has(t.id);
+  if (cb.checked) row.classList.add('checked');
+  cb.onchange = () => { if (cb.checked) sel.add(t.id); else sel.delete(t.id); row.classList.toggle('checked', cb.checked); selCount(); };
+  const meta = document.createElement('div'); meta.className = 'rl-meta';
+  const ti = document.createElement('div'); ti.className = 'rl-title';
+  const fname = (t.path || '').split(/[\\/]/).pop() || '';
+  const isVideo = /\.(mp4|m4v|mov|mkv|webm|avi)$/i.test(t.path || '');
+  ti.textContent = (isVideo ? '🎬 ' : '') + (fname.replace(/\.[^.]+$/, '') || t.title || ('#' + t.id));
+  ti.title = t.path || '';
+  const su = document.createElement('div'); su.className = 'rl-sub';
+  su.textContent = [t.artist, t.album].filter(Boolean).join(' · ') || baseName((t.path || '').replace(/[\\/][^\\/]*$/, ''));
+  meta.append(ti, su);
+  const du = document.createElement('span'); du.className = 'rl-dur'; du.textContent = fmtDur(t.duration);
+  const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
+  bp.onclick = () => playTrack(t, curTracks);
+  row.append(cb, meta, du, bp);
+  return row;
+}
+function renderPlaylists() {
+  const list = document.getElementById('list');
+  document.getElementById('toolbar').style.display = 'none';
+  document.getElementById('pager').style.display = 'none';
+  document.getElementById('lib-count').textContent = PLAYLISTS.length + ' 个歌单';
+  list.innerHTML = '';
+  const head = document.createElement('div'); head.className = 'toolbar';
+  head.innerHTML = '<button class="primary" onclick="openAddModal(true)">＋ 新建歌单</button>' +
+    '<button onclick="playAllLocal(\'order\')">▶ 播放全部本地</button>' +
+    '<button onclick="playAllLocal(\'shuffle\')">🔀 随机全部本地</button>';
+  head.style.display = '';
+  list.appendChild(head);
+  PLAYLISTS.forEach(p => {
+    const row = document.createElement('div'); row.className = 'rowline'; row.style.cursor = 'pointer';
+    const ic = document.createElement('span'); ic.className = 'grp-icon'; ic.textContent = p.source === 'online' ? '📡' : '📃';
+    const meta = document.createElement('div'); meta.className = 'rl-meta';
+    const ti = document.createElement('div'); ti.className = 'rl-title'; ti.textContent = p.name + (p.remark ? '（' + p.remark + '）' : '');
+    const su = document.createElement('div'); su.className = 'rl-sub'; su.textContent = p.count + ' 首 · ' + p.source;
+    meta.append(ti, su);
+    const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
+    bp.onclick = e => { e.stopPropagation(); playPlaylist(p.id); };
+    const mg = document.createElement('button'); mg.className = 'small'; mg.textContent = '管理';
+    mg.onclick = e => { e.stopPropagation(); managePlaylist(p); };
+    row.append(ic, meta, bp, mg);
+    row.onclick = () => { plFilter = p.id; page = 1; loadView(); };
+    list.appendChild(row);
+  });
+  if (!PLAYLISTS.length) list.innerHTML += '<div class="empty">还没有歌单，点「＋ 新建歌单」</div>';
+}
+async function renderOnline() {
+  const list = document.getElementById('list');
+  document.getElementById('toolbar').style.display = 'none';
+  document.getElementById('pager').style.display = 'none';
+  const r = await api('/api/online');
+  document.getElementById('lib-count').textContent = r.tracks.length + ' 条音源';
+  list.innerHTML = '';
+  const form = document.createElement('div'); form.className = 'toolbar'; form.style.display = '';
+  form.innerHTML = '<input id="ol-title" placeholder="名称" style="width:120px;margin:0">' +
+    '<input id="ol-url" placeholder="https://…/stream.mp3" style="flex:1;margin:0">' +
+    '<input id="ol-dur" type="number" min="0" value="0" style="width:80px;margin:0" title="秒，0=直播">' +
+    '<button class="primary" onclick="addOnline()">添加</button>';
+  list.appendChild(form);
+  r.tracks.forEach(t => {
+    const row = document.createElement('div'); row.className = 'rowline';
+    const meta = document.createElement('div'); meta.className = 'rl-meta';
+    const ti = document.createElement('div'); ti.className = 'rl-title'; ti.textContent = t.title;
+    const su = document.createElement('div'); su.className = 'rl-sub'; su.textContent = t.path; su.title = t.path;
+    meta.append(ti, su);
+    const bp = document.createElement('button'); bp.className = 'rl-play primary'; bp.textContent = '▶';
+    bp.onclick = () => playTrack(t, r.tracks);
+    const del = document.createElement('button'); del.className = 'small danger'; del.textContent = '删除';
+    del.onclick = async () => { if (!await confirmModal('删除音源', '删除该在线音源？', '删除', true)) return; await run(() => api('/api/online/' + t.id, 'DELETE'), '已删除'); renderOnline(); };
+    row.append(meta, bp, del);
+    list.appendChild(row);
+  });
+  if (!r.tracks.length) list.innerHTML += '<div class="empty">还没有在线音源，在上方添加一条</div>';
+}
+async function addOnline() {
+  const title = document.getElementById('ol-title').value.trim();
+  const url = document.getElementById('ol-url').value.trim();
+  const duration = parseFloat(document.getElementById('ol-dur').value || '0');
+  if (!title || !url) { toast('请填写名称和地址', false); return; }
+  await run(() => api('/api/online', 'POST', { title, url, duration }), '已添加');
+  renderOnline();
+}
+
+/* ---------- 选择 / 歌单管理 ---------- */
+function selCount() { document.getElementById('sel-count').textContent = sel.size; }
+function selectAll() { const ids = curTracks.map(t => t.id); const all = ids.length && ids.every(i => sel.has(i)); ids.forEach(i => all ? sel.delete(i) : sel.add(i)); loadBrowse(); }
+function clearSel() { sel.clear(); loadBrowse(); }
+function doSearch() { searchQ = document.getElementById('q').value.trim(); searching = !!searchQ; page = 1; loadBrowse(); }
+function clearSearch() { searching = false; searchQ = ''; document.getElementById('q').value = ''; page = 1; loadBrowse(); }
+function maxPage() { return Math.max(1, Math.ceil(lastTotal / PAGE_SIZE)); }
+function pageBy(d) { if (!lastTotal || searching) return; page = Math.min(maxPage(), Math.max(1, page + d)); loadBrowse(); }
+function goFirst() { if (lastTotal && !searching) { page = 1; loadBrowse(); } }
+function goLast() { if (lastTotal && !searching) { page = maxPage(); loadBrowse(); } }
+
+async function refreshPlaylists() {
+  try { const r = await api('/api/player/playlists'); PLAYLISTS = r.playlists; } catch (e) {}
+}
+async function makeGroupPlaylist(kind, name) {
+  const r = await run(() => api('/api/library/make_playlist', 'POST', { kind, name }));
+  await refreshPlaylists();
+  toast(r.created ? '已生成歌单「' + r.name + '」' : '歌单「' + r.name + '」已补齐');
+  if (tab === 'pl') renderPlaylists();
+}
+function openAddModal(focusNew) {
+  const n = sel.size;
+  const existing = PLAYLISTS.length ? (
+    '<label class="modal-field">选择已有歌单<select id="add-existing">' +
+    PLAYLISTS.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join('') +
+    '</select></label><div class="modal-actions" style="margin-top:8px">' +
+    '<button class="primary" id="add-existing-ok"' + (n ? '' : ' disabled') + '>加入所选歌单</button></div><div class="sep">或新建歌单</div>'
+  ) : '<p class="muted small">还没有歌单，先新建：</p>';
+  const mask = openModal(
+    '<h3>' + (n ? '加入歌单 <span class="muted small">已选 ' + n + ' 首</span>' : '新建歌单') + '</h3>' + existing +
+    '<label class="modal-field">新歌单名称<input id="add-name" placeholder="例如：评书精选"></label>' +
+    '<label class="modal-field">备注（可选）<input id="add-remark"></label>' +
+    '<div class="modal-actions"><button id="add-cancel">取消</button>' +
+    '<button class="primary" id="add-new-ok">' + (n ? '新建并加入 ' + n + ' 首' : '新建歌单') + '</button></div>');
+  mask.querySelector('#add-cancel').onclick = closeModal;
+  const eo = mask.querySelector('#add-existing-ok');
+  if (eo) eo.onclick = async () => {
+    const pid = parseInt(mask.querySelector('#add-existing').value);
+    const pl = PLAYLISTS.find(p => p.id === pid) || {};
+    await doAddTracks(pid, pl.name || pid);
+  };
+  mask.querySelector('#add-new-ok').onclick = async () => {
+    const name = mask.querySelector('#add-name').value.trim();
+    if (!name) { toast('请填写歌单名称', false); return; }
+    const remark = mask.querySelector('#add-remark').value.trim();
+    const r = await run(() => api('/api/playlists', 'POST', { name, source: 'local', remark }));
+    PLAYLISTS.push({ id: r.id, name, remark, source: 'local', count: 0 });
+    const ids = [...sel];
+    if (ids.length) await run(() => api('/api/playlists/' + r.id + '/tracks', 'POST', { track_ids: ids }));
+    closeModal();
+    toast(ids.length ? '已创建「' + name + '」并加入 ' + ids.length + ' 首' : '歌单「' + name + '」已创建');
+    refreshPlaylists(); if (tab === 'pl') renderPlaylists();
+  };
+  if (focusNew || !PLAYLISTS.length) setTimeout(() => mask.querySelector('#add-name').focus(), 40);
+}
+async function doAddTracks(pid, plName) {
+  const ids = [...sel];
+  if (!ids.length) { toast('请先勾选歌曲', false); return; }
+  const r = await run(() => api('/api/playlists/' + pid + '/tracks', 'POST', { track_ids: ids }));
+  closeModal(); toast('已加入 ' + (r.changed != null ? r.changed : ids.length) + ' 首到「' + plName + '」');
+  refreshPlaylists();
+}
+async function removeFromPlaylist() {
+  const ids = [...sel];
+  if (!plFilter || !ids.length) { toast('请在歌单视图勾选歌曲', false); return; }
+  const r = await run(() => api('/api/playlists/' + plFilter + '/tracks', 'DELETE', { track_ids: ids }));
+  ids.forEach(i => sel.delete(i));
+  toast('已移除 ' + (r.changed != null ? r.changed : ids.length) + ' 首');
+  loadBrowse(); refreshPlaylists();
+}
+async function managePlaylist(p) {
+  const mask = openModal(
+    '<h3>管理歌单：' + esc(p.name) + '</h3>' +
+    '<label class="modal-field">名称<input id="mg-name" value="' + esc(p.name) + '"></label>' +
+    '<label class="modal-field">备注<input id="mg-remark" value="' + esc(p.remark || '') + '"></label>' +
+    '<div class="modal-actions"><button id="mg-del" class="danger">删除歌单</button>' +
+    '<button id="mg-cancel">取消</button><button id="mg-save" class="primary">保存</button></div>');
+  mask.querySelector('#mg-cancel').onclick = closeModal;
+  mask.querySelector('#mg-save').onclick = async () => {
+    const name = mask.querySelector('#mg-name').value.trim();
+    const remark = mask.querySelector('#mg-remark').value.trim();
+    await run(() => api('/api/playlists/' + p.id + '/meta', 'POST', { name, remark }), '已保存');
+    closeModal(); refreshPlaylists().then(() => { if (tab === 'pl') renderPlaylists(); });
+  };
+  mask.querySelector('#mg-del').onclick = async () => {
+    if (!await confirmModal('删除歌单', '删除「' + p.name + '」索引？音频文件保留。', '删除', true)) return;
+    await run(() => api('/api/playlists/' + p.id, 'DELETE'), '已删除');
+    closeModal(); refreshPlaylists().then(() => { if (tab === 'pl') renderPlaylists(); });
+  };
 }
 async function scanLibrary() {
   const r = await run(() => api('/api/library/scan', 'POST'));
-  document.getElementById('scan-result').textContent =
-    '扫描 ' + r.scanned + ' 个文件，移除失效索引 ' + r.removed + ' 条';
+  toast('扫描 ' + r.scanned + ' 个文件，移除 ' + r.removed + ' 条失效索引');
+  loadView();
 }
-const _pollers = {};
-function watchSync(id) {
-  clearInterval(_pollers[id]);
-  _pollers[id] = setInterval(async () => {
-    try {
-      const p = await api('/api/playlists/' + id + '/progress');
-      const cell = document.getElementById('pl-status-' + id);
-      if (!cell) { clearInterval(_pollers[id]); return; }
-      if (p.state === 'running') {
-        cell.textContent = '同步中 ' + p.done + '/' + p.total + '：' + (p.current || '');
-      } else {
-        clearInterval(_pollers[id]);
-        cell.textContent = p.state === 'done'
-          ? ('完成：新增' + p.added + ' 跳过' + p.skipped + ' 失败' + p.failed)
-          : ('失败：' + (p.error || ''));
-        toast('歌单同步结束：' + cell.textContent, p.state === 'done');
-      }
-    } catch (e) { clearInterval(_pollers[id]); }
-  }, 2000);
-}
-async function syncPlaylist(id) {
-  await run(() => api('/api/playlists/' + id + '/sync', 'POST'), '同步已开始');
-  watchSync(id);
-}
-// 页面加载时接管正在进行的同步（添加歌单自动同步后刷新页面也不丢进度）
-document.querySelectorAll('[id^="pl-status-"]').forEach(el => {
-  const id = el.id.replace('pl-status-', '');
-  api('/api/playlists/' + id + '/progress')
-    .then(p => { if (p.state === 'running') watchSync(id); })
-    .catch(() => {});
-});
-async function editCron(id, current) {
-  const r = await promptModal('定时同步', [
-    { key: 'cron', label: 'cron 表达式（留空取消定时）', value: current || '', placeholder: '0 4 * * *（每天凌晨4点）' },
-  ], '保存');
-  if (!r) return;
-  await run(() => api('/api/playlists/' + id + '/cron', 'POST', { cron: r.cron.trim() }), '已更新');
-  setTimeout(()=>location.reload(), 400);
-}
-async function delPlaylist(id) {
-  if (!await confirmModal('删除歌单', '删除歌单索引？（音频文件保留在磁盘）', '删除', true)) return;
-  await run(() => api('/api/playlists/' + id, 'DELETE'), '已删除');
-  setTimeout(()=>location.reload(), 400);
-}
+
+/* ---------- 启动 ---------- */
+initDev(); renderPresets(); setOutput(output); setTab('pl');
+setInterval(loadState, 4000);
 </script>
 {% endblock %}

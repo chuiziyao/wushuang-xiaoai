@@ -1,6 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="panel">
+  <h3>功能开关 <span class="muted small">可只开对话或只开音乐；关闭的分支交还小爱原生</span></h3>
+  <div class="row">
+    <button id="feat-llm" class="{{ 'primary' if runtime.feature_llm=='true' }}" onclick="toggleFeature('feature_llm')">🧠 大模型对话：{{ '开' if runtime.feature_llm=='true' else '关' }}</button>
+    <button id="feat-music" class="{{ 'primary' if runtime.feature_music=='true' }}" onclick="toggleFeature('feature_music')">🎵 音乐播放：{{ '开' if runtime.feature_music=='true' else '关' }}</button>
+  </div>
+</section>
+
+<section class="panel">
   <h3>运行设置</h3>
   <div class="grid2">
     <label>对话轮询间隔（秒）<input id="s-poll_interval" type="number" step="0.1" value="{{ runtime.poll_interval }}"></label>
@@ -119,6 +127,14 @@ async function saveSettings() {
     await api('/api/settings', 'POST', { key: k, value: el.value });
   }
   toast('设置已保存');
+}
+async function toggleFeature(key) {
+  const btn = document.getElementById(key === 'feature_llm' ? 'feat-llm' : 'feat-music');
+  const on = btn.classList.contains('primary');
+  const next = on ? 'false' : 'true';
+  await run(() => api('/api/settings', 'POST', { key, value: next }), '已切换');
+  btn.classList.toggle('primary', next === 'true');
+  btn.textContent = (key === 'feature_llm' ? '🧠 大模型对话：' : '🎵 音乐播放：') + (next === 'true' ? '开' : '关');
 }
 async function saveDesktopConfig() {
   const body = {
